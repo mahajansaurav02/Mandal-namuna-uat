@@ -1,109 +1,103 @@
 /* eslint-disable prettier/prettier */
-import React from 'react'
+import React, { useState, useEffect } from 'react'
+import axios from 'axios'
 import { Toast } from 'src/views/ui/Toast'
 import ExcelDownloadButton from 'src/views/ui/ExcelDownloadButton'
-import '../../../layout/ModernReport.css' // Ensure path is correct
+import VillageSelector from 'src/components/VillageSelector'
+import URLS from 'src/URLS'
+import '../../../layout/ModernReport.css'
+
+/* ------------------------------------------------------------------ */
+/*  API headers (same pattern as your dashboard)                       */
+/* ------------------------------------------------------------------ */
+const getHeaders = (token) => ({
+  Authorization: 'Bearer ' + token,
+  Echdbname: '3y+6bSLaBNfOzEUWW3yXOA==',
+  Echschemaname: '33gU8iw1FOl/D43LCQ6MhA==',
+  Echhost: 'On3zPHeGPKNn95bKB26ZhA==',
+  Mhrdbname: 'egt/yzXRlGH+dexGJKQ7yA==',
+  Mhrhost: 'On3zPHeGPKNn95bKB26ZhA==',
+  Mhrschemaname: 'jfxKEUeaSF6ew8mrXvUedg==',
+  Servarthid: 'REVARPM8102',
+})
 
 const MandalNamuna4 = () => {
-  // Sample data mapping to the 10 columns
-  const reportData = [
-    {
-      id: 1,
-      receivedDate: '2024-01-10',
-      propertyDesc: 'गाव 1 / साझा 1 / स.नं. 45',
-      mutationNo: 'फेरफार क्र. 123',
-      complainant: 'श्री. रामराव पाटील, पत्ता: मु.पो. कुही, मो. 9876543210',
-      respondent: 'श्री. श्यामराव देशमुख, पत्ता: मु.पो. कुही, मो. 9876543211',
-      stayOrderDate: '2024-01-15 (30 दिवस)',
-      stayOrderDetail: 'अंतरिम स्थगिती आदेश दिनांक 15/01/2024',
-      finalOrder: 'अंतिम आदेश दिनांक 20/02/2024',
-      recordSentDate: '2024-03-01',
-    },
-    {
-      id: 2,
-      receivedDate: '2024-02-05',
-      propertyDesc: 'गाव 2 / साझा 2 / स.नं. 78',
-      mutationNo: 'फेरफार क्र. 124',
-      complainant: 'श्री. संतोष कुलकर्णी, पत्ता: मु.पो. नागपूर, मो. 9998887770',
-      respondent: 'श्री. विजय जोशी, पत्ता: मु.पो. नागपूर, मो. 9998887771',
-      stayOrderDate: '-',
-      stayOrderDetail: '-',
-      finalOrder: 'प्रलंबित',
-      recordSentDate: '-',
-    },
-    // Add more rows...
-  ]
+  /* ---------------- Selection from reusable VillageSelector ---------------- */
+  const [selection, setSelection] = useState({
+    village: '',
+    villageName: '',
+    sajja: '',
+    sajjaName: '',
+    revenueYear: '2026-27',
+    talukaCode: '',
+    circleCode: '',
+  })
 
+  /* ---------------- Report data ---------------- */
+  const [reportData, setReportData] = useState([])
+  const [loading, setLoading] = useState(false)
+
+  /* ---------------- District code (needed for API) ---------------- */
+  const districtCode = localStorage.getItem('districtCode') || ''
+  const talukaName = localStorage.getItem('talukaName') || ''
+
+  /* ---------------- Fetch report when village selected ---------------- */
+  const fetchReport = async () => {
+    if (!selection.village) return
+
+    setLoading(true)
+    try {
+      const token = localStorage.getItem('token')
+      const url = `${URLS.BaseURL}/reports/getForm6AReport?districtCode=${districtCode}&talukaCode=${selection.talukaCode}&cCode=${selection.village}`
+
+      const res = await axios.get(url, { headers: getHeaders(token) })
+
+      // Adjust the mapping to match the actual API response shape.
+      // This is a safe fallback if the API returns an array directly.
+      const rows = Array.isArray(res.data)
+        ? res.data
+        : res.data?.data || res.data?.result || []
+
+      setReportData(
+        rows.map((r, i) => ({
+          id: r.id || i + 1,
+          receivedDate: r.receivedDate || r.received_date || '-',
+          propertyDesc: r.propertyDesc || r.property_desc || '-',
+          mutationNo: r.mutationNo || r.mutation_no || '-',
+          complainant: r.complainant || r.complainantName || '-',
+          respondent: r.respondent || r.respondentName || '-',
+          stayOrderDate: r.stayOrderDate || r.stay_order_date || '-',
+          stayOrderDetail: r.stayOrderDetail || r.stay_order_detail || '-',
+          finalOrder: r.finalOrder || r.final_order || 'प्रलंबित',
+          recordSentDate: r.recordSentDate || r.record_sent_date || '-',
+        }))
+      )
+    } catch (err) {
+      console.error('getForm6AReport error:', err)
+      setReportData([])
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // Auto-fetch whenever village or revenue year changes
+  useEffect(() => {
+    if (selection.village) fetchReport()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selection.village, selection.revenueYear])
+
+  /* ---------------- Render ---------------- */
   return (
     <div className="mr-container">
       <Toast />
-      
+
       {/* Page Header */}
       <div className="mr-page-header">
         <h1 className="mr-page-title">मंडळातील साजानिहाय विवादग्रस्त फेरफरांची नोंदवही</h1>
       </div>
 
-      {/* Filter Card */}
-      <div className="mr-card">
-        <div className="mr-card-body">
-          <div className="mr-filter-grid">
-            
-            <div className="mr-form-group">
-              <label className="mr-form-label">जिल्हा</label>
-              <input type="text" className="mr-input" value="नागपूर" disabled />
-            </div>
-
-            <div className="mr-form-group">
-              <label className="mr-form-label">तालुका</label>
-              <input type="text" className="mr-input" value="कुही" disabled />
-            </div>
-
-            <div className="mr-form-group">
-              <label className="mr-form-label">मंडळ</label>
-              <select className="mr-input">
-                <option value="">-- निवडा --</option>
-                <option value="111">Mandal 1</option>
-                <option value="112">Mandal 2</option>
-              </select>
-            </div>
-
-            <div className="mr-form-group">
-              <label className="mr-form-label">साझा</label>
-              <select className="mr-input">
-                <option value="">-- निवडा --</option>
-                <option value="111">sajja 1</option>
-                <option value="112">sajja 2</option>
-                <option value="113">sajja 3</option>
-              </select>
-            </div>
-
-            <div className="mr-form-group">
-              <label className="mr-form-label">गाव</label>
-              <select className="mr-input">
-                <option value="">-- निवडा --</option>
-                <option value="111">111</option>
-              </select>
-            </div>
-
-            <div className="mr-form-group">
-              <label className="mr-form-label">महसुल वर्ष</label>
-              <select className="mr-input">
-                <option value="">-- निवडा --</option>
-                <option value="2023-24">2023-24</option>
-                <option value="2024-25">2024-25</option>
-                <option value="2025-26">2025-26</option>
-              </select>
-            </div>
-
-            <div className="mr-form-group">
-              <button className="mr-btn-primary" onClick={() => console.log('Fetch Data')}>
-                Show Data
-              </button>
-            </div>
-
-          </div>
-        </div>
-      </div>
+      {/* Reusable Village Selector (district / taluka / circle fixed + sajja / village / year) */}
+      <VillageSelector onChange={setSelection} initialRevenueYear="2026-27" />
 
       {/* Info Banner */}
       <div className="mr-info-banner">
@@ -113,12 +107,18 @@ const MandalNamuna4 = () => {
         </div>
         <div className="mr-info-item">
           <span className="mr-info-label">मंडळाचे नाव</span>
-          <span className="mr-info-value">हवेली</span>
+          <span className="mr-info-value">{talukaName || '—'}</span>
         </div>
         <div className="mr-info-item">
           <span className="mr-info-label">संपर्क क्र.</span>
           <span className="mr-info-value">9960718207</span>
         </div>
+        {selection.villageName && (
+          <div className="mr-info-item">
+            <span className="mr-info-label">निवडलेले गाव</span>
+            <span className="mr-info-value">{selection.villageName}</span>
+          </div>
+        )}
       </div>
 
       {/* Data Table Card */}
@@ -132,7 +132,7 @@ const MandalNamuna4 = () => {
             buttonText="Download Excel"
           />
         </div>
-        
+
         <div className="mr-card-body" style={{ padding: 0 }}>
           <div className="mr-table-wrapper">
             <table className="mr-table">
@@ -151,26 +151,41 @@ const MandalNamuna4 = () => {
                 </tr>
               </thead>
               <tbody>
-                {reportData.map((row, index) => (
-                  <tr key={row.id}>
-                    <td>{index + 1}</td>
-                    <td>{row.receivedDate}</td>
-                    <td>{row.propertyDesc}</td>
-                    <td>{row.mutationNo}</td>
-                    <td>{row.complainant}</td>
-                    <td>{row.respondent}</td>
-                    <td>{row.stayOrderDate}</td>
-                    <td>{row.stayOrderDetail}</td>
-                    <td>{row.finalOrder}</td>
-                    <td>{row.recordSentDate}</td>
+                {loading ? (
+                  <tr>
+                    <td colSpan={10} style={{ textAlign: 'center', padding: '20px' }}>
+                      लोड होत आहे...
+                    </td>
                   </tr>
-                ))}
+                ) : reportData.length === 0 ? (
+                  <tr>
+                    <td colSpan={10} style={{ textAlign: 'center', padding: '20px' }}>
+                      {selection.village
+                        ? 'निवडलेल्या गावासाठी डेटा उपलब्ध नाही'
+                        : 'कृपया गाव निवडा'}
+                    </td>
+                  </tr>
+                ) : (
+                  reportData.map((row, index) => (
+                    <tr key={row.id}>
+                      <td>{index + 1}</td>
+                      <td>{row.receivedDate}</td>
+                      <td>{row.propertyDesc}</td>
+                      <td>{row.mutationNo}</td>
+                      <td>{row.complainant}</td>
+                      <td>{row.respondent}</td>
+                      <td>{row.stayOrderDate}</td>
+                      <td>{row.stayOrderDetail}</td>
+                      <td>{row.finalOrder}</td>
+                      <td>{row.recordSentDate}</td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
         </div>
       </div>
-
     </div>
   )
 }

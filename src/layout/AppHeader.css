@@ -307,3 +307,50 @@
   .header-left { flex: 1 !important; }
   .header-right { flex: 1 !important; }
 }
+
+/* ============ MIS Button ============ */
+.mis-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.55rem 1.25rem;
+  border-radius: 50px;
+  background: transparent;
+  color: var(--nav-text-main) !important;
+  font-size: 0.9rem;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  text-decoration: none !important;
+  border: 1px solid rgba(139, 92, 246, 0.6);
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.mis-button:hover {
+  background: rgba(139, 92, 246, 0.15);
+  border-color: var(--nav-purple);
+  box-shadow: 0 0 15px var(--nav-purple-glow);
+  color: #fff !important;
+}
+
+.mis-button.active {
+  background: var(--nav-purple);
+  border-color: var(--nav-purple);
+  color: #fff !important;
+}
+
+/* Responsive: shrink MIS button on tablets */
+@media (max-width: 992px) {
+  .mis-button {
+    padding: 0.45rem 0.9rem;
+    font-size: 0.8rem;
+  }
+}
+
+/* Responsive: shrink further on small phones */
+@media (max-width: 480px) {
+  .mis-button {
+    padding: 0.4rem 0.75rem;
+    font-size: 0.75rem;
+  }
+}

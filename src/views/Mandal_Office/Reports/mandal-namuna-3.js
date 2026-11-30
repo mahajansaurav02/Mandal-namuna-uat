@@ -1,39 +1,105 @@
 /* eslint-disable prettier/prettier */
-import React from 'react'
+import React, { useState, useEffect, useCallback } from 'react'
 import { Toast } from 'src/views/ui/Toast'
 import ExcelDownloadButton from 'src/views/ui/ExcelDownloadButton'
-import '../../../layout/ModernReport.css' // Ensure path is correct
+import '../../../layout/ModernReport.css'
+import Cookies from 'js-cookie'
+import api from 'src/api/api'
+
+const API_BASE = 'http://115.124.110.193:8091/echawdi/api/inwardOutward'
+
+// ─── TODO: replace with value from your auth / user context ───
+const SEVARTH_ID = localStorage.getItem('servarthId') || 'REVSBAM8601' // default for testing
+const AUTH_TOKEN = Cookies.get('accessToken') || null
+
+const formatDate = (value) => {
+  if (!value) return '-'
+  const d = new Date(value)
+  if (isNaN(d.getTime())) return value // fall back to raw value
+  const dd = String(d.getDate()).padStart(2, '0')
+  const mm = String(d.getMonth() + 1).padStart(2, '0')
+  const yyyy = d.getFullYear()
+  return `${dd}-${mm}-${yyyy}`
+}
 
 const MandalNamuna3 = () => {
-  // Sample data mapping to the 8 columns
-  const reportData = [
-    {
-      id: 1,
-      receivedFrom: 'तहसील कार्यालय',
-      letterNo: 'क्र. 123/2024',
-      letterDate: '2024-01-10',
-      subject: 'महसूल वसुली अहवाल',
-      sentTo: 'मंडळ अधिकारी',
-      sentDate: '2024-01-15',
-      registerNo: 'अ-45',
-    },
-    {
-      id: 2,
-      receivedFrom: 'जिल्हा परिषद',
-      letterNo: 'क्र. 456/2024',
-      letterDate: '2024-02-05',
-      subject: 'ग्राम विकास योजना',
-      sentTo: 'ग्रामपंचायत',
-      sentDate: '2024-02-10',
-      registerNo: 'ब-12',
-    },
-    // Add more rows...
-  ]
+  const [reportData, setReportData] = useState([])
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+
+  // ─── Fetch data from API ───
+  const fetchData = useCallback(async () => {
+    setLoading(true)
+    setError('')
+    try {
+      const url = `${API_BASE}/getBySevarthId?sevarthId=${encodeURIComponent(
+        SEVARTH_ID
+      )}`
+
+      // `api.get` returns the parsed response body directly (not a fetch Response).
+      const json = await api.get(url, {
+        // headers: {
+        //   Accept: 'application/json',
+        //   Authorization: `Bearer ${AUTH_TOKEN}`,
+        // },
+      })
+
+      // Handle possible response wrappers:
+      //   []                         → direct array
+      //   { data: [] }               → wrapped in data
+      //   { content: [] }            → wrapped in content
+      const rows = Array.isArray(json)
+        ? json
+        : Array.isArray(json?.data)
+        ? json.data
+        : Array.isArray(json?.content)
+        ? json.content
+        : []
+
+      // Normalise into the shape the table expects.
+      // Field mapping from the API response:
+      //   receivedBy            → receivedFrom
+      //   letterNumber          → letterNo
+      //   letterReceivedDate    → letterDate
+      //   actionRemarks         → subject
+      //   deliveredPersonName   → sentTo
+      //   deliveredDate         → sentDate
+      //   recordSequenceNumber  → registerNo
+      const mapped = rows.map((row, idx) => ({
+        id:
+          row.id ??
+          row.recordId ??
+          row.inwardOutwardId ??
+          `row-${idx}`, // stable fallback (avoid crypto.randomUUID — not in all envs)
+        receivedFrom: row.receivedBy ?? '-',
+        letterNo: row.letterNumber ?? '-',
+        letterDate: formatDate(row.letterReceivedDate),
+        subject: row.actionRemarks ?? '-',
+        sentTo: row.deliveredPersonName ?? '-',
+        sentDate: formatDate(row.deliveredDate),
+        registerNo: row.recordSequenceNumber ?? '-',
+      }))
+
+      console.log(mapped, 'check mapped data ')
+      setReportData(mapped)
+    } catch (err) {
+      console.error('Fetch error:->', err)
+      setError(err.message || 'माहिती आणताना त्रुटी आली.')
+      setReportData([])
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  // Load on mount
+  useEffect(() => {
+    fetchData()
+  }, [fetchData])
 
   return (
     <div className="mr-container">
       <Toast />
-      
+
       {/* Page Header */}
       <div className="mr-page-header">
         <h1 className="mr-page-title">मंडळातील आवक जावक नोंदवही</h1>
@@ -43,7 +109,6 @@ const MandalNamuna3 = () => {
       <div className="mr-card">
         <div className="mr-card-body">
           <div className="mr-filter-grid">
-            
             <div className="mr-form-group">
               <label className="mr-form-label">जिल्हा</label>
               <input type="text" className="mr-input" value="नागपूर" disabled />
@@ -92,11 +157,14 @@ const MandalNamuna3 = () => {
             </div>
 
             <div className="mr-form-group">
-              <button className="mr-btn-primary" onClick={() => console.log('Fetch Data')}>
-                Show Data
+              <button
+                className="mr-btn-primary"
+                onClick={fetchData}
+                disabled={loading}
+              >
+                {loading ? 'Loading…' : 'Show Data'}
               </button>
             </div>
-
           </div>
         </div>
       </div>
@@ -126,9 +194,10 @@ const MandalNamuna3 = () => {
             fileName="mandal_inward_outward"
             sheetName="Inward Outward"
             buttonText="Download Excel"
+            disabled={loading || reportData.length === 0}
           />
         </div>
-        
+
         <div className="mr-card-body" style={{ padding: 0 }}>
           <div className="mr-table-wrapper">
             <table className="mr-table">
@@ -145,24 +214,53 @@ const MandalNamuna3 = () => {
                 </tr>
               </thead>
               <tbody>
-                {reportData.map((row, index) => (
-                  <tr key={row.id}>
-                    <td>{index + 1}</td>
-                    <td>{row.receivedFrom}</td>
-                    <td>{row.letterNo}</td>
-                    <td>{row.letterDate}</td>
-                    <td>{row.subject}</td>
-                    <td>{row.sentTo}</td>
-                    <td>{row.sentDate}</td>
-                    <td>{row.registerNo}</td>
+                {loading && (
+                  <tr>
+                    <td colSpan={8} className="mr-table-empty">
+                      माहिती लोड होत आहे…
+                    </td>
                   </tr>
-                ))}
+                )}
+
+                {!loading && error && (
+                  <tr>
+                    <td
+                      colSpan={8}
+                      className="mr-table-empty"
+                      style={{ color: '#d32f2f' }}
+                    >
+                      {error}
+                    </td>
+                  </tr>
+                )}
+
+                {!loading && !error && reportData.length === 0 && (
+                  <tr>
+                    <td colSpan={8} className="mr-table-empty">
+                      नोंदी उपलब्ध नाहीत.
+                    </td>
+                  </tr>
+                )}
+
+                {!loading &&
+                  !error &&
+                  reportData.map((row, index) => (
+                    <tr key={row.id}>
+                      <td>{index + 1}</td>
+                      <td>{row.receivedFrom}</td>
+                      <td>{row.letterNo}</td>
+                      <td>{row.letterDate}</td>
+                      <td>{row.subject}</td>
+                      <td>{row.sentTo}</td>
+                      <td>{row.sentDate}</td>
+                      <td>{row.registerNo}</td>
+                    </tr>
+                  ))}
               </tbody>
             </table>
           </div>
         </div>
       </div>
-
     </div>
   )
 }

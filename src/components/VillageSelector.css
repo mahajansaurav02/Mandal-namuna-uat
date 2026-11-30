@@ -1,0 +1,138 @@
+/* ==========================================================
+   Village Selector — single-row filter bar
+   ========================================================== */
+
+.co-filter-bar {
+  width: 100%;
+  padding: 16px 20px;
+  box-sizing: border-box;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(16, 24, 40, 0.05),
+              0 1px 2px rgba(16, 24, 40, 0.03);
+}
+
+/* Single row that scrolls gracefully on small screens */
+.co-filters-group {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 14px;
+  width: 100%;
+  overflow-x: auto;
+  padding-bottom: 4px; /* room for the scrollbar */
+  scrollbar-width: thin;
+}
+
+.co-filters-group::-webkit-scrollbar {
+  height: 6px;
+}
+.co-filters-group::-webkit-scrollbar-thumb {
+  background: #d1d5db;
+  border-radius: 3px;
+}
+
+/* Each filter shares the row equally */
+.co-filter {
+  flex: 1 1 0;
+  min-width: 150px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Label */
+.co-filter-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #475467;
+  letter-spacing: 0.2px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* Select wrapper (for chevron overlay) */
+.co-filter-control {
+  position: relative;
+  width: 100%;
+}
+
+/* Select box */
+.co-filter-select {
+  width: 100%;
+  height: 40px;
+  padding: 0 34px 0 12px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #101828;
+  background: #f9fafb;
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  outline: none;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  transition: border-color 0.15s ease, background 0.15s ease,
+              box-shadow 0.15s ease;
+}
+
+.co-filter-select:hover:not(:disabled) {
+  background: #ffffff;
+  border-color: #98a2b3;
+}
+
+.co-filter-select:focus:not(:disabled) {
+  background: #ffffff;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+
+/* Custom chevron */
+.co-filter-chevron {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 12px;
+  color: #667085;
+  pointer-events: none;
+}
+
+/* Disabled look */
+.co-filter--disabled .co-filter-label {
+  color: #98a2b3;
+}
+
+.co-filter--disabled .co-filter-select {
+  background: #f2f4f7;
+  color: #667085;
+  border-color: #e4e7ec;
+  cursor: not-allowed;
+  opacity: 1;
+}
+
+.co-filter--disabled .co-filter-chevron {
+  color: #b4b9c4;
+}
+
+/* Optional: highlight the currently active filters (sajja/village/year) */
+.co-filter:not(.co-filter--disabled) .co-filter-label {
+  color: #1d2939;
+}
+
+/* Responsive: on very small screens allow horizontal scroll */
+@media (max-width: 640px) {
+  .co-filter-bar {
+    padding: 12px;
+  }
+  .co-filter {
+    min-width: 140px;
+  }
+  .co-filter-select {
+    height: 38px;
+    font-size: 13.5px;
+  }
+}

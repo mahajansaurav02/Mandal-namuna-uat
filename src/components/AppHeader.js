@@ -32,7 +32,7 @@ const NavDropdown = ({ item }) => {
         <span>{item.name}</span>
         <CIcon icon={cilChevronBottom} size="sm" className={`chevron ${open ? 'rotate' : ''}`} />
       </button>
-      
+
       {open && (
         <div className="dark-dropdown-menu">
           {item.items.map((sub, i) => (
@@ -64,10 +64,9 @@ const AppHeader = () => {
 
   return (
     <div className="clarasight-header-wrapper">
-      {/* 1. Changed to position="fixed" for guaranteed stickiness */}
       <CHeader position="fixed" className="clarasight-header mb-0">
         <div className="header-container">
-          
+
           {/* LEFT: Brand */}
           <div className="header-left">
             <NavLink to="/dashboard" className="clarasight-brand">
@@ -99,6 +98,19 @@ const AppHeader = () => {
 
           {/* RIGHT: Actions */}
           <div className="header-right">
+            {/* MIS Button */}
+            {/* <NavLink
+              to="/mis"
+              className={({ isActive }) => `mis-button ${isActive ? 'active' : ''}`}
+            >
+              MIS
+            </NavLink> */}
+
+            {/* Language selector (now rendered) */}
+            <div className="lang-selector-wrap">
+              <LanguageSelector />
+            </div>
+
             <div className="glowing-cta-wrapper">
               <AppHeaderDropdown />
             </div>
@@ -127,11 +139,20 @@ const AppHeader = () => {
                 {item.name}
               </NavLink>
             ))}
+
+            {/* MIS link in mobile menu */}
+            <NavLink
+              to="/mis"
+              className="mobile-nav-item"
+              onClick={() => setMobileOpen(false)}
+            >
+              MIS
+            </NavLink>
           </div>
         )}
       </CHeader>
-      
-      {/* 2. Spacer div to prevent content from hiding behind the fixed header */}
+
+      {/* Spacer to prevent content hiding behind fixed header */}
       <div className="header-spacer"></div>
     </div>
   )

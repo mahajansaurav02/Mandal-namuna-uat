@@ -1,0 +1,99 @@
+.Arrow {
+    position: relative;
+    width: 120px;
+    height: 70px;
+    background: skyblue;
+}
+
+.Arrow::after {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 0;
+    height: 0;
+    border-top: 35px solid transparent;
+    border-bottom: 35px solid transparent;
+    border-left: 35px solid #f3f5f9;
+    content: '';
+}
+
+.Arrow::before {
+    position: absolute;
+    right: -35px;
+    bottom: 0;
+    width: 0;
+    height: 0;
+    border-top: 35px solid transparent;
+    border-bottom: 35px solid transparent;
+    border-left: 35px solid skyblue;
+    content: '';
+}
+
+.Footercard {
+    background-image: linear-gradient(#f3f5f9, #dde0e6);
+    /* z-index: -1;
+  height: '50vh';
+  font-size: '50px';
+  background-image: url('../../../../../public/712_image.png');
+  background-repeat: 'no-repeat';
+  border-radius: 8px; */
+}
+
+.download-table-xls-button {
+    border: 0px solid;
+    border-radius: 7px;
+    background-color: #bfbfbf82;
+    cursor: pointer;
+}
+
+
+.go-to-mis-button {
+  background: linear-gradient(135deg, #ffffff 0%, #e6f0ff 100%);
+  color: #0050b3;
+  border-color: #91caff;
+  border-radius: 5px;
+  font-weight: 700; /* Stronger font weight */
+  font-size: 16px;
+  padding: 6px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px; /* adds spacing between icon and text */
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  transition: all 0.3s ease;
+  font-family: 'Segoe UI', 'Roboto', sans-serif;
+}
+
+/* Hover effect */
+.go-to-mis-button:hover {
+  background: linear-gradient(135deg, #e6f0ff 0%, #cce0ff 100%);
+  color: #003a8c;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+
+
+/* Add to the bottom of dashboard.module.css */
+
+.table-data-text {
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  margin: 0 !important;
+  line-height: 1.2 !important;
+  white-space: normal !important;
+}
+
+.table-data-link {
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  color: #002884 !important;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.compact-card-content {
+  padding: 8px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 100% !important;
+}

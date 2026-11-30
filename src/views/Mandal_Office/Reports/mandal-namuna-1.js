@@ -1,120 +1,215 @@
+
 /* eslint-disable prettier/prettier */
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import { Toast } from 'src/views/ui/Toast'
 import ExcelDownloadButton from 'src/views/ui/ExcelDownloadButton'
-import '../../../layout/ModernReport.css' // Make sure this path is correct
+import '../../../layout/ModernReport.css'
+import VillageSelector from 'src/components/VillageSelector'
+import api from 'src/api/api'
+
+const API_URL =
+  'http://115.124.110.193:8091/echawdi/api/mandalNamuna/getTalathiVillageDetails'
 
 const MandalNamuna1 = () => {
-  // Sample data to download
-  const reportData = [
-    {
-      id: 1,
-      officerName: 'श्री यशवंतराव माने',
-      village: 'गाव 1',
-      sajja: 'साझा 1',
-      joinedDate: '2024-01-10',
-      email: 'mane@example.com',
-      phone: '9960718207',
-    },
-    {
-      id: 2,
-      officerName: 'श्री यशवंतराव माने',
-      village: 'गाव 1',
-      sajja: 'साझा 1',
-      joinedDate: '2024-01-10',
-      email: 'mane@example.com',
-      phone: '9960718207',
-    },
-  ]
+  const districtCode = localStorage.getItem('districtCode') || ''
+
+  const [selection, setSelection] = useState({
+    village: '',
+    villageName: '',
+    sajja: '',
+    sajjaName: '',
+    revenueYear: '2026-27',
+    districtCode: districtCode,
+    talukaCode: '',
+    circleCode: '',
+  })
+
+  const [reportData, setReportData] = useState([])
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+
+  // Fetch Talathi Village Details
+  useEffect(() => {
+    const talukaCode = selection.talukaCode
+    const circleCode = selection.circleCode
+
+    console.log('Selected Values:', {
+      districtCode,
+      talukaCode,
+      circleCode,
+    })
+
+    // Validate required parameters
+    if (!districtCode || !talukaCode || !circleCode) {
+      setReportData([])
+      setError('')
+      setLoading(false)
+      return
+    }
+
+    const controller = new AbortController()
+
+    const fetchReport = async () => {
+      try {
+        setLoading(true)
+        setError('')
+
+        // Dynamic API parameters
+        const params = new URLSearchParams({
+          districtCode: String(districtCode),
+          talukaCode: String(talukaCode),
+          circleCode: String(circleCode),
+        })
+
+        console.log('API URL:', `${API_URL}?${params.toString()}`)
+
+        // Axios GET API
+        const response = await api.get(
+          `${API_URL}?${params.toString()}`,
+          {
+            signal: controller.signal,
+          }
+        )
+
+        console.log('API Response:', response.data)
+
+        // Extract response data
+        const apiData = Array.isArray(response.data)
+          ? response.data
+          : Array.isArray(response.data?.data)
+            ? response.data.data
+            : []
+
+        if (!apiData.length) {
+          setReportData([])
+          return
+        }
+
+        // Group data by Talathi and Sajja
+        const groupedData = Object.values(
+          apiData.reduce((acc, item) => {
+            const key = `${item.servarthid || item.username}_${item.sajjaCode}`
+
+            if (!acc[key]) {
+              acc[key] = {
+                id: key,
+                officerName:
+                  item.marathiname || item.fullname || '-',
+                sajja: item.sajjaName || '-',
+                villages: [],
+                joinedDate: item.orderDate || null,
+                email: item.emailId || '-',
+                phone: item.mobileno || '-',
+              }
+            }
+
+            // Add unique village names
+            if (
+              item.villageName &&
+              !acc[key].villages.includes(item.villageName)
+            ) {
+              acc[key].villages.push(item.villageName)
+            }
+
+            return acc
+          }, {})
+        )
+
+        console.log('Grouped Report Data:', groupedData)
+
+        setReportData(groupedData)
+      } catch (err) {
+        if (
+          err.name !== 'AbortError' &&
+          err.name !== 'CanceledError'
+        ) {
+          console.error('Talathi API Error:', err)
+
+          setError(
+            err.response?.data?.message ||
+            'माहिती प्राप्त करताना त्रुटी आली. कृपया पुन्हा प्रयत्न करा.'
+          )
+
+          setReportData([])
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false)
+        }
+      }
+    }
+
+    fetchReport()
+
+    return () => {
+      controller.abort()
+    }
+  }, [
+    districtCode,
+    selection.talukaCode,
+    selection.circleCode,
+  ])
+
+  // Format Date
+  const formatDate = (date) => {
+    if (!date) return '-'
+
+    // API date format: 2025-01-22 00:00:00.0
+    const datePart = String(date).split(' ')[0]
+    const parts = datePart.split('-')
+
+    if (parts.length !== 3) return '-'
+
+    return `${parts[2]}/${parts[1]}/${parts[0]}`
+  }
+
+  // Excel Data
+  const excelData = reportData.map((row, index) => ({
+    'अ.क्र': index + 1,
+    'ग्राम महसूल अधिकारी नाव': row.officerName,
+    'गांव/साझा': row.sajja,
+    'साझ्यातील गावे': row.villages.join(', '),
+    'मंडळात रुजू दिनांक': formatDate(row.joinedDate),
+    ईमेल: row.email,
+    'संपर्क क्रमांक': row.phone,
+  }))
 
   return (
     <div className="mr-container">
       <Toast />
-      
+
       {/* Page Header */}
       <div className="mr-page-header">
-        <h1 className="mr-page-title">मंडळ कार्यरत ग्राम महसूल अधिकारी माहिती अहवाल</h1>
+        <h1 className="mr-page-title">
+          मंडळ कार्यरत ग्राम महसूल अधिकारी माहिती अहवाल
+        </h1>
       </div>
 
-      {/* Filter Card */}
-      <div className="mr-card">
-        <div className="mr-card-body">
-          <div className="mr-filter-grid">
-            
-            <div className="mr-form-group">
-              <label className="mr-form-label">जिल्हा</label>
-              <input type="text" className="mr-input" value="नागपूर" disabled />
-            </div>
-
-            <div className="mr-form-group">
-              <label className="mr-form-label">तालुका</label>
-              <input type="text" className="mr-input" value="कुही" disabled />
-            </div>
-
-            <div className="mr-form-group">
-              <label className="mr-form-label">मंडळ निवाडा</label>
-              <select className="mr-input">
-                <option value="">-- निवडा --</option>
-                <option value="111">Mandal 1</option>
-                <option value="112">Mandal 2</option>
-              </select>
-            </div>
-
-            <div className="mr-form-group">
-              <label className="mr-form-label">साझा</label>
-              <select className="mr-input">
-                <option value="">-- निवडा --</option>
-                <option value="111">sajja 1</option>
-                <option value="112">sajja 2</option>
-              </select>
-            </div>
-
-            <div className="mr-form-group">
-              <label className="mr-form-label">गाव</label>
-              <select className="mr-input">
-                <option value="">-- निवडा --</option>
-                <option value="111">111</option>
-              </select>
-            </div>
-
-            <div className="mr-form-group">
-              <button className="mr-btn-primary" onClick={() => console.log('Fetch Data')}>
-                Show Data
-              </button>
-            </div>
-
-          </div>
-        </div>
-      </div>
-
-      {/* Info Banner */}
-      <div className="mr-info-banner">
-        <div className="mr-info-item">
-          <span className="mr-info-label">मंडळ अधिकार्याचे नाव</span>
-          <span className="mr-info-value">श्री यशवंतराव माने</span>
-        </div>
-        <div className="mr-info-item">
-          <span className="mr-info-label">मंडळाचे नाव</span>
-          <span className="mr-info-value">हवेली</span>
-        </div>
-        <div className="mr-info-item">
-          <span className="mr-info-label">संपर्क क्र.</span>
-          <span className="mr-info-value">9960718207</span>
-        </div>
-      </div>
+      {/* Village Selector */}
+      <VillageSelector
+        onChange={(values) => {
+          console.log('Village Selector Values:', values)
+          setSelection((prev) => ({
+            ...prev,
+            ...values,
+          }))
+        }}
+        initialRevenueYear="2026-27"
+      />
 
       {/* Data Table Card */}
       <div className="mr-card">
         <div className="mr-card-header">
           <h2 className="mr-card-title">अहवाल माहिती</h2>
+
           <ExcelDownloadButton
-            data={reportData}
-            fileName="mandal_report"
+            data={excelData}
+            fileName="mandal_talathi_report"
             sheetName="Mandal Data"
             buttonText="Download Excel"
           />
         </div>
-        
+
         <div className="mr-card-body" style={{ padding: 0 }}>
           <div className="mr-table-wrapper">
             <table className="mr-table">
@@ -126,27 +221,50 @@ const MandalNamuna1 = () => {
                   <th>साझ्यातील गावे</th>
                   <th>मंडळात रुजू दिनांक</th>
                   <th>ईमेल</th>
-                  <th>संपर्क क्रंमाक</th>
+                  <th>संपर्क क्रमांक</th>
                 </tr>
               </thead>
+
               <tbody>
-                {reportData.map((row, index) => (
-                  <tr key={row.id}>
-                    <td>{index + 1}</td>
-                    <td>{row.officerName}</td>
-                    <td>{row.village}</td>
-                    <td>{row.sajja}</td>
-                    <td>{row.joinedDate}</td>
-                    <td>{row.email}</td>
-                    <td>{row.phone}</td>
+                {loading ? (
+                  <tr>
+                    <td colSpan="7" style={{ textAlign: 'center' }}>
+                      माहिती लोड होत आहे...
+                    </td>
                   </tr>
-                ))}
+                ) : error ? (
+                  <tr>
+                    <td
+                      colSpan="7"
+                      style={{ textAlign: 'center', color: 'red' }}
+                    >
+                      {error}
+                    </td>
+                  </tr>
+                ) : reportData.length > 0 ? (
+                  reportData.map((row, index) => (
+                    <tr key={row.id}>
+                      <td>{index + 1}</td>
+                      <td>{row.officerName}</td>
+                      <td>{row.sajja}</td>
+                      <td>{row.villages.join(', ')}</td>
+                      <td>{formatDate(row.joinedDate)}</td>
+                      <td>{row.email}</td>
+                      <td>{row.phone}</td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan="7" style={{ textAlign: 'center' }}>
+                      माहिती उपलब्ध नाही
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
         </div>
       </div>
-
     </div>
   )
 }

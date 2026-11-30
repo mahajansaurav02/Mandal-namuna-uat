@@ -62,6 +62,9 @@ const CircularDataentryForm1 = React.lazy(() =>
 const CircularVillageForm1 = React.lazy(() =>
   import('./views/Mandal_Office/DataEntryForm/CircularVillageForm1'),
 )
+const MIS = React.lazy(() =>
+  import('./views/Mandal_Office/Mis-echawadi/misPage'),
+)
 
 // Taluka officer
 const TalukaForm1 = React.lazy(() => import('./views/Taluka_Office/Taluka-form-1'))
@@ -127,6 +130,7 @@ const routes = [
   { path: '/Mandal_Office/mandal-namuna-6-b', name: 'Circular Form', element: MandalNamuna6b },
   { path: '/Mandal_Office/avakjavakform', name: 'Circular Form', element: AvakjavakForm },
   { path: '/Mandal_Office/shaskiymalmattavahiform', name: 'Circular Form', element: ShaskiyMalmattavahiForm },
+  { path: '/Mandal_Office/mis', name: 'MIS', element: MIS },
 
 
   {
