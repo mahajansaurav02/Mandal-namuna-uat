@@ -6,6 +6,7 @@ import ExcelDownloadButton from 'src/views/ui/ExcelDownloadButton'
 import VillageSelector from 'src/components/VillageSelector'
 import URLS from 'src/URLS'
 import '../../../layout/ModernReport.css'
+import api from 'src/api/api'
 
 /* ------------------------------------------------------------------ */
 /*  API headers (same pattern as your dashboard)                       */
@@ -50,7 +51,7 @@ const MandalNamuna4 = () => {
       const token = localStorage.getItem('token')
       const url = `${URLS.BaseURL}/reports/getForm6AReport?districtCode=${districtCode}&talukaCode=${selection.talukaCode}&cCode=${selection.village}`
 
-      const res = await axios.get(url, { headers: getHeaders(token) })
+      const res = await api.get(url)
 
       // Adjust the mapping to match the actual API response shape.
       // This is a safe fallback if the API returns an array directly.

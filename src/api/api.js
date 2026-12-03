@@ -1,41 +1,45 @@
 import axios from 'axios'
 import store from 'src/store'
 import URLS from 'src/URLS'
-import Cookies from 'js-cookie'
+
 const api = axios.create({
   baseURL: URLS.BaseURL || '',
 })
-const SEVARTH_ID = localStorage.getItem('servarthId') || null// default for testing
-// 🔥 Automatically attach headers BEFORE every request
+
 api.interceptors.request.use(
   (config) => {
+    // Prefer localStorage (survives refresh), fall back to Redux
     const state = store.getState()
-    const { token, user } = state.auth || {}
+    const { token: reduxToken } = state.auth || {}
 
-    // ---- 1. Authorization token ----
-    // Prefer Redux token; fall back to persisted token so a page refresh
-    // (before the store rehydrates) doesn't drop the header.
-    const authToken =localStorage.getItem('token') || null
-console.log(authToken,"checkkk authTokennn")
+    const authToken = localStorage.getItem('token') || reduxToken || null
+    const servarthId = localStorage.getItem('servarthId') || null
+    const echDbName = localStorage.getItem('echDbName') || null
+    const echHost = localStorage.getItem('echHost') || null
+    const echSchemaName = localStorage.getItem('echSchemaName') || null
+    const mhrDbName = localStorage.getItem('mhrDbName') || null
+    const mhrHost = localStorage.getItem('mhrHost') || null
+    const mhrSchemaName = localStorage.getItem('mhrSchemaName') || null
+
+    console.log('authToken =>', authToken)
+
     if (authToken) {
       config.headers.Authorization = `Bearer ${authToken}`
     }
 
-    // ---- 2. User / DB context headers ----
-    // if (user) {
-    //   config.headers.servarthId = user.servarthId
-    //   config.headers.echHost = user.dbInfo?.echHost
-    //   config.headers.echDbName = user.dbInfo?.echDbName
-    //   config.headers.echSchemaName = user.dbInfo?.echSchemaName
-    //   config.headers.mhrHost = user.dbInfo?.mhrHost
-    //   config.headers.mhrDbName = user.dbInfo?.mhrDbName
-    //   config.headers.mhrSchemaName = user.dbInfo?.mhrSchemaName
-    // }
+    // ✅ Attach DB context headers whenever they exist — NOT gated on `user`
+    if (servarthId) config.headers.servarthId = servarthId
+    if (echHost) config.headers.echHost = echHost
+    if (echDbName) config.headers.echDbName = echDbName
+    if (echSchemaName) config.headers.echSchemaName = echSchemaName
+    if (mhrHost) config.headers.mhrHost = mhrHost
+    if (mhrDbName) config.headers.mhrDbName = mhrDbName
+    if (mhrSchemaName) config.headers.mhrSchemaName = mhrSchemaName
 
-    // ---- 3. Language ----
     config.headers['Accept-Language'] =
       localStorage.getItem('umi_locale') === 'ma-IN' ? 'mr-IN' : 'en-US'
-console.log(config,"checkkk configgg")
+
+    console.log('final config headers =>', config.headers)
     return config
   },
   (error) => Promise.reject(error),

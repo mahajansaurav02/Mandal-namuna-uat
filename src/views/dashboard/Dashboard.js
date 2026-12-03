@@ -11,6 +11,7 @@ import AssessmentIcon from '@mui/icons-material/Assessment'
 import EmojiEventsIcon from '@mui/icons-material/EmojiEvents'
 
 import '../../layout/CircleOfficer.css'
+import api from 'src/api/api'
 
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                            */
@@ -176,10 +177,9 @@ const Dashboard = () => {
   const TotalLiveKhatedar = async () => {
     if (!activeCCode) return
     const token = localStorage.getItem('token')
-    await axios
+    await api
       .get(
-        `${URLS.BaseURL}/restservice/getDashBoardKhataNoDetails?cCode=${activeCCode}&talukaCode=${activeTalukaCode}`,
-        { headers: getHeaders(token) }
+        `${URLS.BaseURL}/restservice/getDashBoardKhataNoDetails?cCode=${activeCCode}&talukaCode=${activeTalukaCode}`
       )
       .then((res) => {
         try {
@@ -215,10 +215,9 @@ const Dashboard = () => {
   const TotalLiveDemandDetails = async () => {
     if (!activeCCode) return
     const token = localStorage.getItem('token')
-    await axios
+    await api
       .get(
-        `${URLS.BaseURL}/restservice/getDashBoardTotalDemandDetails?cCode=${activeCCode}&revenueYear=${activeRevenueYear}`,
-        { headers: getHeaders(token) }
+        `${URLS.BaseURL}/restservice/getDashBoardTotalDemandDetails?cCode=${activeCCode}&revenueYear=${activeRevenueYear}`
       )
       .then((res) => {
         setTotalNetAmount(res.data.landRevenueDemandData[0].netAmount)
