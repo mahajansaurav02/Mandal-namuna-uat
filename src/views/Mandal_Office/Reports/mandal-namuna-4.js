@@ -70,7 +70,7 @@ const MandalNamuna4 = () => {
           stayOrderDate: r.stayOrderDate || r.stay_order_date || '-',
           stayOrderDetail: r.stayOrderDetail || r.stay_order_detail || '-',
           finalOrder: r.finalOrder || r.final_order || 'प्रलंबित',
-          recordSentDate: r.recordSentDate || r.record_sent_date || '-',
+          recordSentDate: r.recordSentDate || r.record_sent_date || '-',  
         }))
       )
     } catch (err) {
