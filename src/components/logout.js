@@ -20,7 +20,7 @@ const Logout = () => {
     <>
       <CDropdownItem onClick={handleLogout}>
         <CIcon icon={cilAccountLogout} className="me-2" />
-        Account Logout
+         Logout
       </CDropdownItem>
     </>
   )

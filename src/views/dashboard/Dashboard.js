@@ -320,6 +320,13 @@ const Dashboard = () => {
           <h2 className="co-dashboard-headline">डॅशबोर्ड</h2>
           <div className="co-filters-group">
             <FilterSelect
+              label="विभाग"
+              name="district"
+              value={districtName}
+              options={districtName ? [{ value: districtName, label: districtName }] : []}
+              disabled
+            />
+            <FilterSelect
               label="जिल्हा"
               name="district"
               value={districtName}

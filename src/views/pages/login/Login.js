@@ -85,6 +85,7 @@ const Login = () => {
     localStorage.setItem('roles', data?.roles)
     localStorage.setItem('niranks', data?.niranks)
     localStorage.setItem('villageData', JSON.stringify(data?.villages))
+    localStorage.setItem('divisionCode', data?.challanHeads[0]?.divisionCode || '')
 
     // ---- 2. Redux ----
     dispatch(
