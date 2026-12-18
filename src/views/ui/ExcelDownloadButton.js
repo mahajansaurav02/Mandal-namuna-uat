@@ -2,12 +2,15 @@
 import React from 'react'
 import * as XLSX from 'xlsx'
 import { CButton } from '@coreui/react'
-import {
-  cilCloudDownload,cilArrowCircleBottom,cisFileExcel
-} from '@coreui/icons'
+import { cilArrowCircleBottom } from '@coreui/icons'
 import CIcon from '@coreui/icons-react'
 
-const ExcelDownloadButton = ({ data, fileName = 'report', sheetName = 'Sheet1', buttonText = 'Download Excel' }) => {
+const ExcelDownloadButton = ({
+  data,
+  fileName = 'report',
+  sheetName = 'Sheet1',
+  buttonText = 'Download Excel',
+}) => {
   const handleDownload = () => {
     if (!Array.isArray(data) || data.length === 0) {
       alert('No data to download.')
@@ -22,9 +25,12 @@ const ExcelDownloadButton = ({ data, fileName = 'report', sheetName = 'Sheet1', 
 
   return (
     <CButton color="primary" variant="outline" shape="rounded-1" onClick={handleDownload}>
-        {buttonText} <CIcon style={{color:'black',paddingTop:4 ,fontWeight:'bold'}} size="xl" icon={cilArrowCircleBottom
-  } />
-
+      {buttonText}{' '}
+      <CIcon
+        style={{ color: 'black', paddingTop: 4, fontWeight: 'bold' }}
+        size="xl"
+        icon={cilArrowCircleBottom}
+      />
     </CButton>
   )
 }

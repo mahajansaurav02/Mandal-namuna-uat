@@ -1,109 +1,197 @@
 /* eslint-disable prettier/prettier */
-import React from 'react'
-import { Toast } from 'src/views/ui/Toast'
+import React, { useState, useEffect, useMemo, useRef } from 'react'
+import { Toast, successToast, errorToast, warningToast, infoToast } from 'src/views/ui/Toast'
 import ExcelDownloadButton from 'src/views/ui/ExcelDownloadButton'
-import '../../../layout/ModernReport.css' // Ensure path is correct
+import RoleWiseLocationFilter from 'src/components/RoleWiseLocationFilter'
+import { getRoleLevel, getLocationColumns, LOCATION_COLUMNS } from 'src/utils/roles'
+import URLS from 'src/URLS'
+import api from 'src/api/api'
+import '../../../layout/ModernReport.css'
+
+/* ------------------------------------------------------------------ */
+/*  Helpers                                                            */
+/* ------------------------------------------------------------------ */
+const isEmpty = (v) => v === null || v === undefined || String(v).trim() === ''
+const show = (v) => (isEmpty(v) ? '-' : v)
+
+// Same H.आर.चौमी display as eChawadi Form 3: insert '.' before the last 2 digits
+const formatArea = (v) => {
+  if (isEmpty(v)) return '-'
+  const s = String(v).trim()
+  if (s.length <= 2) return s
+  return `${s.slice(0, -2)}.${s.slice(-2)}`
+}
+
+/* ------------------------------------------------------------------ */
+/*  Form 3 (इनाम पत्रक) columns — same order as eChawadi VillageForm3Table */
+/*  excelLabel must be unique (आकारणी (रु.पैसे) appears 3 times)        */
+/* ------------------------------------------------------------------ */
+const FORM_COLUMNS = [
+  { key: 'classes', excelLabel: 'इनाम वर्ग' },
+  { key: 'kindAndHowLongContinuable', excelLabel: 'प्रकार आणि किती काळ चालू रहावयाची' },
+  { key: 'runningNoEachClass', excelLabel: 'प्रत्येक वर्गातील चालु क्रमांक' },
+  {
+    key: 'noInRegisterOfLands',
+    excelLabel:
+      'दुमाला जमिनीच्या नोंदवहीतील (ॲलिनेशन रजिस्टर) क्रमांक,धारणाप्रकार आणि निर्णय असल्यास',
+  },
+  { key: 'sanadNo', excelLabel: 'सनद क्र.' },
+  { key: 'surveyNumber', excelLabel: 'भूमापन क्रमांक आणि हिस्सा क्रमांक' },
+  { key: 'netCultiAreaH', excelLabel: 'लागवडक्षम क्षेत्र (हे.आर.चौमी)', area: true },
+  { key: 'potKharabArea', excelLabel: 'पोटखराब क्षेत्र (हे.आर.चौमी)', area: true },
+  { key: 'totalArea', excelLabel: 'एकूण क्षेत्र (हे.आर.चौमी)', area: true },
+  { key: 'assessment', excelLabel: 'आकारणी (रु.पैसे)' },
+  { key: 'naAreaH', excelLabel: 'अकृषिक वापराखालील क्षेत्र', area: true },
+  { key: 'naAssessment', excelLabel: 'अकृषिक आकारणी (रु.पैसे)' },
+  { key: 'juniSalami', excelLabel: 'जुडी/सलामी' },
+  { key: 'rate', excelLabel: 'जमाबंदी - दर' },
+  { key: 'echAssessment', excelLabel: 'जमाबंदी - आकारणी (रु.पैसे)' },
+  { key: 'total', excelLabel: 'एकूण' },
+  { key: 'netPending', excelLabel: 'दुमालादाराकडील शिल्लक किंवा नुकसान' },
+  { key: 'remarks', excelLabel: 'शेरा' },
+]
+
+const cellValue = (row, col) => (col.area ? formatArea(row[col.key]) : show(row[col.key]))
+
+const groupHeaderStyle = { textAlign: 'center', borderBottom: '1px solid var(--mr-border)' }
+const subHeaderStyle = { fontSize: '0.75rem' }
 
 const MandalNamuna5 = () => {
-  // Sample data mapping to the 9 columns
-  const reportData = [
-    {
-      id: 1,
-      villageSajja: 'गाव 1 / साझा 1',
-      surveyNo: '45/2',
-      area: '2.50',
-      aakar: '1500',
-      judi: '500',
-      nuksan: '200',
-      inamType: 'देवस्थान इनाम',
-      occupantName: 'श्री. रामराव पाटील',
-      orderNoDate: 'आदेश क्र. 123 / 10-01-2024',
-    },
-    {
-      id: 2,
-      villageSajja: 'गाव 2 / साझा 2',
-      surveyNo: '78/1',
-      area: '1.20',
-      aakar: '800',
-      judi: '300',
-      nuksan: '100',
-      inamType: 'वतन इनाम',
-      occupantName: 'श्री. श्यामराव देशमुख',
-      orderNoDate: 'आदेश क्र. 124 / 15-02-2024',
-    },
-    // Add more rows...
-  ]
+  /* ---------------- Selection from RoleWiseLocationFilter ---------------- */
+  const [selection, setSelection] = useState({
+    village: '',
+    villageName: '',
+    sajja: '',
+    sajjaName: '',
+    revenueYear: '2026-27',
+    districtCode: '',
+    districtName: '',
+    talukaCode: '',
+    talukaName: '',
+    circleCode: '',
+    circleName: '',
+  })
 
+  /* ---------------- Report data ---------------- */
+  const [reportData, setReportData] = useState([])
+  const [loading, setLoading] = useState(false)
+  const [fetched, setFetched] = useState(false)
+  const latestVillage = useRef('')
+
+  /* ---------------- Role-wise columns ---------------- */
+  const roleLevel = useMemo(() => getRoleLevel(), [])
+  const visibleLocCols = useMemo(() => getLocationColumns(roleLevel), [roleLevel])
+  const totalColumns = 1 + visibleLocCols.length + FORM_COLUMNS.length
+
+  // Clear old rows whenever the village changes (data is loaded only on button click)
+  useEffect(() => {
+    latestVillage.current = selection.village
+    setReportData([])
+    setFetched(false)
+  }, [selection.village])
+
+  /* ---------------- Fetch on "डेटा मिळवा" ---------------- */
+  const fetchReport = async () => {
+    if (!selection.village) {
+      warningToast('कृपया गाव निवडा')
+      return
+    }
+
+    const requestedVillage = selection.village
+    setLoading(true)
+    try {
+      const districtCode = selection.districtCode || localStorage.getItem('districtCode') || ''
+      const talukaCode = selection.talukaCode || localStorage.getItem('talukaCode') || ''
+      const url = `${URLS.BaseURL}/form3/getForm3Report?districtCode=${districtCode}&talukaCode=${talukaCode}&cCode=${requestedVillage}`
+
+      const res = await api.get(url)
+      // Ignore the response if the user switched village meanwhile
+      if (latestVillage.current !== requestedVillage) return
+
+      // Every location column (विभाग … गाव) gets the value selected in the dropdowns
+      const locationFields = Object.fromEntries(
+        LOCATION_COLUMNS.map((c) => [c.key, selection[c.key] || '']),
+      )
+      const rows = res.data?.form3Data || []
+      setReportData(
+        rows.map((r, i) => ({
+          id: r.id ?? i + 1,
+          srNo: i + 1,
+          // Location columns = values selected in the dropdowns
+          ...locationFields,
+          // Form 3 fields
+          surveyNumber:
+            r.hissaNo == null || String(r.hissaNo).trim() === '' ? r.pin : r.pin + '/' + r.hissaNo,
+          hissaNo: r.hissaNo,
+          classes: r.classes,
+          kindAndHowLongContinuable: r.kindAndHowLongContinuable,
+          runningNoEachClass: r.runningNoEachClass,
+          noInRegisterOfLands: r.noInRegisterOfLands,
+          sanadNo: r.sanadNo,
+          netCultiAreaH: r.netCultiAreaH,
+          assessment: r.assessment,
+          areaUnderNaUse: r.areaUnderNaUse,
+          remarks: r.remarks,
+          potKharabArea: r.potKharabArea,
+          totalArea: r.totalArea,
+          naAreaH: r.naAreaH,
+          naAssessment: r.naAssessment,
+          juniSalami: r.juniSalami,
+          rate: r.rate,
+          echAssessment: r.echAssessment,
+          netPending: r.netPending,
+          total: r.total,
+        })),
+      )
+
+      setFetched(true)
+      if (rows.length > 0) successToast('Records Fetched!!')
+      else infoToast('कोणत्याही नोंदी आढळल्या नाहीत')
+    } catch (err) {
+      console.error('getForm3Report error:', err)
+      errorToast(err?.response?.data?.message || 'डेटा मिळवताना त्रुटी आली')
+      setReportData([])
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  /* ---------------- Excel: same columns/order as the table ---------------- */
+  const excelData = useMemo(
+    () =>
+      reportData.map((row) => {
+        const out = { 'अ.क्र': row.srNo }
+        visibleLocCols.forEach((c) => {
+          out[c.label] = show(row[c.key])
+        })
+        FORM_COLUMNS.forEach((c) => {
+          out[c.excelLabel] = cellValue(row, c)
+        })
+        return out
+      }),
+    [reportData, visibleLocCols],
+  )
+
+  /* ---------------- Render ---------------- */
   return (
     <div className="mr-container">
       <Toast />
-      
+
       {/* Page Header */}
       <div className="mr-page-header">
         <h1 className="mr-page-title">मंडळातील इनाम व वतन जमिनीची नोंदवही</h1>
       </div>
 
-      {/* Filter Card */}
-      <div className="mr-card">
-        <div className="mr-card-body">
-          <div className="mr-filter-grid">
-            
-            <div className="mr-form-group">
-              <label className="mr-form-label">जिल्हा</label>
-              <input type="text" className="mr-input" value="नागपूर" disabled />
-            </div>
-
-            <div className="mr-form-group">
-              <label className="mr-form-label">तालुका</label>
-              <input type="text" className="mr-input" value="कुही" disabled />
-            </div>
-
-            <div className="mr-form-group">
-              <label className="mr-form-label">मंडळ</label>
-              <select className="mr-input">
-                <option value="">-- निवडा --</option>
-                <option value="111">Mandal 1</option>
-                <option value="112">Mandal 2</option>
-              </select>
-            </div>
-
-            <div className="mr-form-group">
-              <label className="mr-form-label">साझा</label>
-              <select className="mr-input">
-                <option value="">-- निवडा --</option>
-                <option value="111">sajja 1</option>
-                <option value="112">sajja 2</option>
-                <option value="113">sajja 3</option>
-              </select>
-            </div>
-
-            <div className="mr-form-group">
-              <label className="mr-form-label">गाव</label>
-              <select className="mr-input">
-                <option value="">-- निवडा --</option>
-                <option value="111">111</option>
-              </select>
-            </div>
-
-            <div className="mr-form-group">
-              <label className="mr-form-label">महसुल वर्ष</label>
-              <select className="mr-input">
-                <option value="">-- निवडा --</option>
-                <option value="2023-24">2023-24</option>
-                <option value="2024-25">2024-25</option>
-                <option value="2025-26">2025-26</option>
-              </select>
-            </div>
-
-            <div className="mr-form-group">
-              <button className="mr-btn-primary" onClick={() => console.log('Fetch Data')}>
-                Show Data
-              </button>
-            </div>
-
-          </div>
-        </div>
-      </div>
+      {/* Reusable role-wise location filter */}
+      <RoleWiseLocationFilter
+        onChange={setSelection}
+        roleLevel={roleLevel}
+        initialRevenueYear="2026-27"
+      >
+        <button className="mr-btn-primary" onClick={fetchReport} disabled={loading}>
+          {loading ? 'लोड होत आहे…' : 'डेटा मिळवा'}
+        </button>
+      </RoleWiseLocationFilter>
 
       {/* Info Banner */}
       <div className="mr-info-banner">
@@ -113,12 +201,18 @@ const MandalNamuna5 = () => {
         </div>
         <div className="mr-info-item">
           <span className="mr-info-label">मंडळाचे नाव</span>
-          <span className="mr-info-value">हवेली</span>
+          <span className="mr-info-value">{selection.circleName || '—'}</span>
         </div>
         <div className="mr-info-item">
           <span className="mr-info-label">संपर्क क्र.</span>
           <span className="mr-info-value">9960718207</span>
         </div>
+        {selection.villageName && (
+          <div className="mr-info-item">
+            <span className="mr-info-label">निवडलेले गाव</span>
+            <span className="mr-info-value">{selection.villageName}</span>
+          </div>
+        )}
       </div>
 
       {/* Data Table Card */}
@@ -126,63 +220,109 @@ const MandalNamuna5 = () => {
         <div className="mr-card-header">
           <h2 className="mr-card-title">इनाम व वतन जमिनीची नोंदवही</h2>
           <ExcelDownloadButton
-            data={reportData}
+            data={excelData}
             fileName="mandal_inam_vatan"
             sheetName="Inam Vatan Data"
             buttonText="Download Excel"
           />
         </div>
-        
+
         <div className="mr-card-body" style={{ padding: 0 }}>
           <div className="mr-table-wrapper">
             <table className="mr-table">
               <thead>
-                {/* Main Header Row */}
+                {/* Row 1 */}
                 <tr>
-                  <th rowSpan="2">अ.क्र</th>
-                  <th rowSpan="2">गाव/साझा</th>
-                  <th rowSpan="2">भूमापन क्रमांक</th>
-                  <th rowSpan="2">क्षेत्र</th>
-                  
-                  {/* Grouped Header */}
-                  <th colSpan="3" style={{ textAlign: 'center', borderBottom: '1px solid var(--mr-border)' }}>
+                  <th rowSpan="3">अ.क्र</th>
+                  {visibleLocCols.map((c) => (
+                    <th key={c.key} rowSpan="3">
+                      {c.label}
+                    </th>
+                  ))}
+                  <th rowSpan="3">इनाम वर्ग</th>
+                  <th rowSpan="3">प्रकार आणि किती काळ चालू रहावयाची</th>
+                  <th rowSpan="3">प्रत्येक वर्गातील चालु क्रमांक</th>
+                  <th rowSpan="3">
+                    दुमाला जमिनीच्या नोंदवहीतील (ॲलिनेशन रजिस्टर) क्रमांक,धारणाप्रकार आणि निर्णय
+                    असल्यास
+                  </th>
+                  <th rowSpan="3">सनद क्र.</th>
+                  <th rowSpan="3">भूमापन क्रमांक आणि हिस्सा क्रमांक</th>
+                  <th colSpan="3" style={groupHeaderStyle}>
+                    निव्वळ लागवडी योग्य क्षेत्र
+                  </th>
+                  <th rowSpan="3">आकारणी (रु.पैसे)</th>
+                  <th rowSpan="3">अकृषिक वापराखालील क्षेत्र</th>
+                  <th rowSpan="3">आकारणी (रु.पैसे)</th>
+                  <th colSpan="3" style={groupHeaderStyle}>
                     शासनाला येणे असलेली रक्कम
                   </th>
-                  
-                  <th rowSpan="2">इनामाचा प्रकार</th>
-                  <th rowSpan="2">वहिवाटदाराचे नाव</th>
-                  <th rowSpan="2">इनाम आदेश क्र. व दिनांक</th>
+                  <th rowSpan="3">एकूण</th>
+                  <th rowSpan="3">दुमालादाराकडील शिल्लक किंवा नुकसान</th>
+                  <th rowSpan="3">शेरा</th>
                 </tr>
-                
-                {/* Sub-Header Row */}
+
+                {/* Row 2 */}
                 <tr>
-                  <th style={{ fontSize: '0.75rem' }}>आकार (रु.पै.)</th>
-                  <th style={{ fontSize: '0.75rem' }}>जुडी (रु.पै.)</th>
-                  <th style={{ fontSize: '0.75rem' }}>नुकसान (रु.पै.)</th>
+                  <th rowSpan="2" style={subHeaderStyle}>
+                    लागवडक्षम क्षेत्र (हे.आर.चौमी)
+                  </th>
+                  <th rowSpan="2" style={subHeaderStyle}>
+                    पोटखराब क्षेत्र (हे.आर.चौमी)
+                  </th>
+                  <th rowSpan="2" style={subHeaderStyle}>
+                    एकूण क्षेत्र (हे.आर.चौमी)
+                  </th>
+                  <th rowSpan="2" style={subHeaderStyle}>
+                    जुडी/सलामी
+                  </th>
+                  <th colSpan="2" style={{ ...subHeaderStyle, ...groupHeaderStyle }}>
+                    जमाबंदी
+                  </th>
+                </tr>
+
+                {/* Row 3 */}
+                <tr>
+                  <th style={subHeaderStyle}>दर</th>
+                  <th style={subHeaderStyle}>आकारणी (रु.पैसे)</th>
                 </tr>
               </thead>
-              
+
               <tbody>
-                {reportData.map((row, index) => (
-                  <tr key={row.id}>
-                    <td>{index + 1}</td>
-                    <td>{row.villageSajja}</td>
-                    <td>{row.surveyNo}</td>
-                    <td>{row.area}</td>
-                    <td>{row.aakar}</td>
-                    <td>{row.judi}</td>
-                    <td>{row.nuksan}</td>
-                    <td>{row.inamType}</td>
-                    <td>{row.occupantName}</td>
-                    <td>{row.orderNoDate}</td>
+                {loading ? (
+                  <tr>
+                    <td colSpan={totalColumns} style={{ textAlign: 'center', padding: '20px' }}>
+                      लोड होत आहे...
+                    </td>
                   </tr>
-                ))}
+                ) : reportData.length === 0 ? (
+                  <tr>
+                    <td colSpan={totalColumns} style={{ textAlign: 'center', padding: '20px' }}>
+                      {!selection.village
+                        ? 'कृपया गाव निवडा व "डेटा मिळवा" बटण दाबा'
+                        : fetched
+                          ? 'निवडलेल्या गावासाठी डेटा उपलब्ध नाही'
+                          : 'डेटा पाहण्यासाठी "डेटा मिळवा" बटण दाबा'}
+                    </td>
+                  </tr>
+                ) : (
+                  reportData.map((row) => (
+                    <tr key={`${row.id}-${row.srNo}`}>
+                      <td>{row.srNo}</td>
+                      {visibleLocCols.map((c) => (
+                        <td key={c.key}>{show(row[c.key])}</td>
+                      ))}
+                      {FORM_COLUMNS.map((c) => (
+                        <td key={c.key}>{cellValue(row, c)}</td>
+                      ))}
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
         </div>
       </div>
-
     </div>
   )
 }

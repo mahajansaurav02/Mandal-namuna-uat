@@ -3,6 +3,7 @@ import React, { useState, useEffect, useCallback } from 'react'
 import { Toast } from 'src/views/ui/Toast'
 import ExcelDownloadButton from 'src/views/ui/ExcelDownloadButton'
 import '../../../layout/ModernReport.css'
+import RoleWiseLocationFilter from 'src/components/RoleWiseLocationFilter'
 import Cookies from 'js-cookie'
 import api from 'src/api/api'
 
@@ -23,6 +24,9 @@ const formatDate = (value) => {
 }
 
 const MandalNamuna3 = () => {
+  // Location selection from RoleWiseLocationFilter (not yet used for data)
+  // eslint-disable-next-line no-unused-vars
+  const [selection, setSelection] = useState({})
   const [reportData, setReportData] = useState([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -105,69 +109,16 @@ const MandalNamuna3 = () => {
         <h1 className="mr-page-title">मंडळातील आवक जावक नोंदवही</h1>
       </div>
 
-      {/* Filter Card */}
-      <div className="mr-card">
-        <div className="mr-card-body">
-          <div className="mr-filter-grid">
-            <div className="mr-form-group">
-              <label className="mr-form-label">जिल्हा</label>
-              <input type="text" className="mr-input" value="नागपूर" disabled />
-            </div>
-
-            <div className="mr-form-group">
-              <label className="mr-form-label">तालुका</label>
-              <input type="text" className="mr-input" value="कुही" disabled />
-            </div>
-
-            <div className="mr-form-group">
-              <label className="mr-form-label">मंडळ</label>
-              <select className="mr-input">
-                <option value="">-- निवडा --</option>
-                <option value="111">Mandal 1</option>
-                <option value="112">Mandal 2</option>
-              </select>
-            </div>
-
-            <div className="mr-form-group">
-              <label className="mr-form-label">साझा</label>
-              <select className="mr-input">
-                <option value="">-- निवडा --</option>
-                <option value="111">sajja 1</option>
-                <option value="112">sajja 2</option>
-                <option value="113">sajja 3</option>
-              </select>
-            </div>
-
-            <div className="mr-form-group">
-              <label className="mr-form-label">गाव</label>
-              <select className="mr-input">
-                <option value="">-- निवडा --</option>
-                <option value="111">111</option>
-              </select>
-            </div>
-
-            <div className="mr-form-group">
-              <label className="mr-form-label">महसुल वर्ष</label>
-              <select className="mr-input">
-                <option value="">-- निवडा --</option>
-                <option value="2023-24">2023-24</option>
-                <option value="2024-25">2024-25</option>
-                <option value="2025-26">2025-26</option>
-              </select>
-            </div>
-
-            <div className="mr-form-group">
-              <button
-                className="mr-btn-primary"
-                onClick={fetchData}
-                disabled={loading}
-              >
-                {loading ? 'Loading…' : 'Show Data'}
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
+      {/* Reusable role-wise location filter */}
+      <RoleWiseLocationFilter onChange={setSelection}>
+        <button
+          className="mr-btn-primary"
+          onClick={fetchData}
+          disabled={loading}
+        >
+          {loading ? 'Loading…' : 'Show Data'}
+        </button>
+      </RoleWiseLocationFilter>
 
       {/* Info Banner */}
       <div className="mr-info-banner">

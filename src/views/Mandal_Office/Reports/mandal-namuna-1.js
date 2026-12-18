@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react'
 import { Toast } from 'src/views/ui/Toast'
 import ExcelDownloadButton from 'src/views/ui/ExcelDownloadButton'
 import '../../../layout/ModernReport.css'
-import VillageSelector from 'src/components/VillageSelector'
+import RoleWiseLocationFilter from 'src/components/RoleWiseLocationFilter'
 import api from 'src/api/api'
 
 const API_URL =
@@ -186,7 +186,7 @@ const MandalNamuna1 = () => {
       </div>
 
       {/* Village Selector */}
-      <VillageSelector
+      <RoleWiseLocationFilter
         onChange={(values) => {
           console.log('Village Selector Values:', values)
           setSelection((prev) => ({

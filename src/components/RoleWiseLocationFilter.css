@@ -1,0 +1,10 @@
+/* Extra styles for RoleWiseLocationFilter.
+   Base filter-bar styles come from VillageSelector.css (co-filter-*). */
+
+/* Optional action slot (e.g. "Show Data" button) at the end of the row */
+.co-filter-actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}

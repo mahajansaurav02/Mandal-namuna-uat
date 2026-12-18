@@ -4,6 +4,7 @@ import { Toast } from 'src/views/ui/Toast'
 import ExcelDownloadButton from 'src/views/ui/ExcelDownloadButton'
 import '../../../layout/ModernReport.css'
 import api from 'src/api/api'
+import RoleWiseLocationFilter from 'src/components/RoleWiseLocationFilter'
 
 // ── Toast helper ─────────────────────────────────────────────
 // If your project uses react-toastify, this works out of the box.
@@ -86,6 +87,9 @@ const normalizeResponse = async (response) => {
 }
 
 const MandalNamuna2 = () => {
+  // Location selection from RoleWiseLocationFilter (data is fetched by servarthId for now)
+  // eslint-disable-next-line no-unused-vars
+  const [selection, setSelection] = useState({})
   const [reportData, setReportData] = useState([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -170,66 +174,23 @@ const MandalNamuna2 = () => {
         </h1>
       </div>
 
-      {/* Filter Card */}
-      <div className="mr-card">
-        <div className="mr-card-body">
-          <div className="mr-filter-grid">
-            <div className="mr-form-group">
-              <label className="mr-form-label">जिल्हा</label>
-              <input type="text" className="mr-input" value="नागपूर" disabled />
-            </div>
-
-            <div className="mr-form-group">
-              <label className="mr-form-label">तालुका</label>
-              <input type="text" className="mr-input" value="कुही" disabled />
-            </div>
-
-            <div className="mr-form-group">
-              <label className="mr-form-label">मंडळ</label>
-              <select className="mr-input">
-                <option value="">-- निवडा --</option>
-                <option value="111">Mandal 1</option>
-                <option value="112">Mandal 2</option>
-              </select>
-            </div>
-
-            <div className="mr-form-group">
-              <label className="mr-form-label">साझा</label>
-              <select className="mr-input">
-                <option value="">-- निवडा --</option>
-                <option value="111">sajja 1</option>
-                <option value="112">sajja 2</option>
-                <option value="113">sajja 3</option>
-              </select>
-            </div>
-
-            <div className="mr-form-group">
-              <label className="mr-form-label">गाव</label>
-              <select className="mr-input">
-                <option value="">-- निवडा --</option>
-                <option value="111">111</option>
-              </select>
-            </div>
-
-            <div className="mr-form-group">
-              <button
-                className="mr-btn-primary"
-                onClick={fetchData}
-                disabled={loading}
-              >
-                {loading ? (
-                  <>
-                    <span className="mr-spinner" aria-hidden="true" />
-                    Loading…
-                  </>
-                ) : (
-                  'Show Data'
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
+      {/* Reusable role-wise location filter */}
+      <RoleWiseLocationFilter onChange={setSelection} showRevenueYear={false}>
+        <button
+          className="mr-btn-primary"
+          onClick={fetchData}
+          disabled={loading}
+        >
+          {loading ? (
+            <>
+              <span className="mr-spinner" aria-hidden="true" />
+              Loading…
+            </>
+          ) : (
+            'Show Data'
+          )}
+        </button>
+      </RoleWiseLocationFilter>
 
       {/* Info Banner */}
       <div className="mr-info-banner">
