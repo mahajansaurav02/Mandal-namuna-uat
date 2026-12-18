@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react'
 import axios from 'axios'
 import { Toast } from 'src/views/ui/Toast'
 import ExcelDownloadButton from 'src/views/ui/ExcelDownloadButton'
-import VillageSelector from 'src/components/VillageSelector'
+import RoleWiseLocationFilter from 'src/components/RoleWiseLocationFilter'
 import URLS from 'src/URLS'
 import '../../../layout/ModernReport.css'
 import api from 'src/api/api'
@@ -23,7 +23,7 @@ const getHeaders = (token) => ({
 })
 
 const MandalNamuna4 = () => {
-  /* ---------------- Selection from reusable VillageSelector ---------------- */
+  /* ---------------- Selection from reusable RoleWiseLocationFilter ---------------- */
   const [selection, setSelection] = useState({
     village: '',
     villageName: '',
@@ -97,8 +97,8 @@ const MandalNamuna4 = () => {
         <h1 className="mr-page-title">मंडळातील साजानिहाय विवादग्रस्त फेरफरांची नोंदवही</h1>
       </div>
 
-      {/* Reusable Village Selector (district / taluka / circle fixed + sajja / village / year) */}
-      <VillageSelector onChange={setSelection} initialRevenueYear="2026-27" />
+      {/* Reusable role-wise location filter */}
+      <RoleWiseLocationFilter onChange={setSelection} initialRevenueYear="2026-27" />
 
       {/* Info Banner */}
       <div className="mr-info-banner">

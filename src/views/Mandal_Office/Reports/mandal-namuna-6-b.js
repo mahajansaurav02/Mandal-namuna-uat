@@ -1,111 +1,269 @@
 /* eslint-disable prettier/prettier */
-import React from 'react'
-import { Toast } from 'src/views/ui/Toast'
+import React, { useState, useEffect, useMemo, useRef } from 'react'
+import { Toast, successToast, errorToast, warningToast, infoToast } from 'src/views/ui/Toast'
 import ExcelDownloadButton from 'src/views/ui/ExcelDownloadButton'
-import '../../../layout/ModernReport.css' // Ensure path is correct
+import RoleWiseLocationFilter from 'src/components/RoleWiseLocationFilter'
+import { getRoleLevel, getLocationColumns, LOCATION_COLUMNS } from 'src/utils/roles'
+import URLS from 'src/URLS'
+import api from 'src/api/api'
+import '../../../layout/ModernReport.css'
+
+/* ------------------------------------------------------------------ */
+/*  Helpers                                                            */
+/* ------------------------------------------------------------------ */
+const isEmpty = (v) => v === null || v === undefined || String(v).trim() === ''
+const show = (v) => (isEmpty(v) ? '-' : v)
+
+/* ------------------------------------------------------------------ */
+/*  Form 1C columns — same order as eChawadi Report1C                  */
+/* ------------------------------------------------------------------ */
+const FORM_COLUMNS = [
+  { key: 'surveyNumber', label: 'भूमापन क्रमांक' },
+  { key: 'khataOwnerName', label: 'भोगवटादाराचे नाव' },
+  { key: 'totalAreaH', label: 'क्षेत्र (हे.आर.चौमी)' },
+  { key: 'assessment', label: 'आकारणी (रु.पैसे)' },
+  { key: 'termsOfGrant', label: 'जमीन कोणत्या शर्तीवर प्रदान करण्‍यात आली आहे' },
+  { key: 'aadeshOnDate', label: 'जमीन प्रदानाचा आदेश क्रमांक व दिनांक' },
+  { key: 'purposeOfLandIntended', label: 'जमीन ज्‍या कारणास्‍तव निहीत केली आहे त्‍या उपयोगाचे प्रयोजन' },
+  { key: 'nameOfVillagePanchayat', label: 'निहित केलेल्‍या प्राधिकरणाचे नाव उदा. नगरपालिका/ ग्रामपंचायत इ.' },
+  { key: 'authorityCompetentToPermitTransferOfLand', label: 'जमीन हस्‍तांतरणास परवानगी देण्‍यास सक्षम प्राधिकारी' },
+  {
+    key: 'detailsOfUnclaimedAmount',
+    label: 'शासनास भरावी लागणारी अनार्जित रक्‍कम /नजराणा/ कब्‍जेहक्‍काच्या रक्‍कमेचा तपशिल',
+  },
+  {
+    key: 'breachOfCondition',
+    label: 'सक्षम प्राधिकार्‍याचे विक्री परवानगी/ शर्तभंग प्रकरणी आदेश पारीत झाले असल्‍यास त्‍याचा क्रमांक व दिनांक',
+  },
+  { key: 'inspectingOfficer', label: 'तपासणी अधिकारी व तपासणीचा दिनांक' },
+  { key: 'remarks', label: 'शेरा' },
+]
+
+/* ------------------------------------------------------------------ */
+/*  १क sections — rows are grouped by r.clause                          */
+/* ------------------------------------------------------------------ */
+const CLAUSES = [
+  { id: '1', title: '१क(१)-मुंबइ कुळ्वाहिवाट व शेत जमीन अधिनियम १९४८ चे कलम ३२ ग अन्वये विक्री झालेल्या जमिनी' },
+  { id: '2', title: '१क(२)-वेगवेगळ्या इनाम व वतन जमिनी (देवस्तान जमिनी वगळून)' },
+  {
+    id: '3',
+    title:
+      '१क(३)-महाराष्ट्र जमिन महसूल अधिनियम, १९६६ अंतर्गत विविध योजने अंतर्गत प्रदान/ अतिक्रमण नियमानुकूल केलेल्या जमिनी (भूमिहीन, शेतमजुर, स्वातंत्र्य सैनिक इ.)',
+  },
+  {
+    id: '4',
+    title:
+      '१क(४)-महाराष्ट्र जमिन महसूल अधिनियम, १९६६ अंतर्गत विविध योजने अंतर्गत प्रदान/ आतिक्रमण नियमांनुकूल केलेल्या जमिनी (गृह निर्माण संस्था, औद्यागिक आस्थापना, शैक्षणिक संस्था, विशेष वसाहत प्रकल्प इ.)',
+  },
+  { id: '5', title: '१क(५)-महाराष्ट्र शेत जमिन कमाल धारणा अधिनियम, १९६१ अंतर्गत वाटप केलेल्या जमिनी' },
+  {
+    id: '6',
+    title:
+      '१क(६)-महानगरपालिका, नगरपालिका व विविध प्राधिकारण यांच्या विकास आराखड्यात समाविष्ट असलेल्या जमिनी अथवा ग्रामपंचायतीकडे गुरचरण अथवा इतर प्रयोजनासाठी वर्ग केलेल्या जमिनी',
+  },
+  { id: '7', title: '१क(७)-देवस्थान इनाम जमिनी' },
+  { id: '8', title: '१क(८)-आदिवासी खातेदारांचा जमिनी, महाराष्ट्र जमिनी महसूल अधिनियम, १९६६ च्या कलम ३६ अ प्रमाणे' },
+  { id: '9', title: '१क(९)-महाराष्ट्र पुनर्वसन अधिनियम, १९९९ च्या कलम १६ अन्वये प्रदान केलेल्या जमिनी' },
+  { id: '10', title: '१क(१०)-भाडेपट्याने दिलेल्या शासकीय जमिनी' },
+  { id: '11', title: '1क(११)-भूदान व ग्रामदान अंतर्गत दिलेल्या जमिनी' },
+  { id: '12', title: '१क(१२)-महाराष्ट्र खाजगी वने(संपादन) अधिनियम, १९६१ अन्वये चौकशीसाठी प्रलंबित असलेल्या जमिनी' },
+  { id: '13', title: '1क(१३)-भूमिधारी हक्कान्वये' },
+  {
+    id: '14',
+    title:
+      '१क(१४)-महाराष्ट्र शेतजमीन (जमिन धरणेची कमाल मर्यादा) अधिनियम, १९६१ अंतर्गत कमाल मर्यादेपेक्षा अधिक धारण करण्यास सूट दिलेल्या जमिनी',
+  },
+  { id: '15', title: '१क(१५)-भूसंपादन अधिनियमान्वये संपादित केलेल्या जमिनी' },
+  { id: '16', title: '१क(१६)-वक्फ जमिनी' },
+]
+
+const sectionRowStyle = { color: 'red', textAlign: 'left', fontWeight: 600 }
+const nirankRowStyle = { textAlign: 'center', color: '#98a2b3', fontStyle: 'italic' }
+const messageRowStyle = { textAlign: 'center', padding: '20px' }
 
 const MandalNamuna6b = () => {
-  // Sample data mapping to the 10 columns
-  const reportData = [
-    {
-      id: 1,
-      villageSajja: 'गाव 1 / साझा 1',
-      orderNoDate: 'आदेश क्र. 123 / 10-01-2024',
-      surveyNo: '45/2',
-      areaHectare: '2',
-      areaAre: '50',
-      aakarRupee: '1500',
-      aakarPaise: '00',
-      grantType: 'कब्जेहक्क',
-      period: '10 वर्षे',
-      occupantName: 'श्री. रामराव पाटील',
-    },
-    {
-      id: 2,
-      villageSajja: 'गाव 2 / साझा 2',
-      orderNoDate: 'आदेश क्र. 124 / 15-02-2024',
-      surveyNo: '78/1',
-      areaHectare: '1',
-      areaAre: '20',
-      aakarRupee: '800',
-      aakarPaise: '50',
-      grantType: 'भाडेपट्टा',
-      period: '5 वर्षे',
-      occupantName: 'श्री. श्यामराव देशमुख',
-    },
-    // Add more rows...
-  ]
+  /* ---------------- Selection from RoleWiseLocationFilter ---------------- */
+  const [selection, setSelection] = useState({ village: '', villageName: '', circleName: '' })
 
+  /* ---------------- Report data ---------------- */
+  const [reportData, setReportData] = useState([])
+  const [loading, setLoading] = useState(false)
+  const [fetched, setFetched] = useState(false)
+  const latestVillage = useRef('')
+
+  /* ---------------- Role-wise columns ---------------- */
+  const roleLevel = useMemo(() => getRoleLevel(), [])
+  const visibleLocCols = useMemo(() => getLocationColumns(roleLevel), [roleLevel])
+  const totalColumns = 1 + visibleLocCols.length + FORM_COLUMNS.length
+
+  // Clear old rows whenever the village changes (data is loaded only on button click)
+  useEffect(() => {
+    latestVillage.current = selection.village
+    setReportData([])
+    setFetched(false)
+  }, [selection.village])
+
+  /* ---------------- Fetch on "डेटा मिळवा" ---------------- */
+  const fetchReport = async () => {
+    if (!selection.village) {
+      warningToast('कृपया गाव निवडा')
+      return
+    }
+
+    const requestedVillage = selection.village
+    setLoading(true)
+    try {
+      const districtCode = selection.districtCode || localStorage.getItem('districtCode') || ''
+      const talukaCode = selection.talukaCode || localStorage.getItem('talukaCode') || ''
+      const url = `${URLS.BaseURL}/form1c/getForm1CReport?districtCode=${districtCode}&talukaCode=${talukaCode}&cCode=${requestedVillage}`
+
+      const res = await api.get(url)
+      // Ignore the response if the user switched village meanwhile
+      if (latestVillage.current !== requestedVillage) return
+
+      const rows = res.data?.form1CData || []
+      setReportData(
+        rows.map((r, i) => {
+          const row = {
+            id: r.id ?? i + 1,
+            clause: isEmpty(r.clause) ? '' : String(r.clause).trim(),
+            surveyNumber:
+              r.hissaNo == null || String(r.hissaNo).trim() === '' ? r.pin : r.pin + '/' + r.hissaNo,
+            khataOwnerName: r.khataOwnerName,
+            totalAreaH: r.totalAreaH,
+            assessment: r.assessment,
+            termsOfGrant: r.termsOfGrant,
+            aadeshOnDate: r.aadeshOnDate,
+            purposeOfLandIntended: r.purposeOfLandIntended,
+            nameOfVillagePanchayat: r.nameOfVillagePanchayat,
+            authorityCompetentToPermitTransferOfLand: r.authorityCompetentToPermitTransferOfLand,
+            detailsOfUnclaimedAmount: r.detailsOfUnclaimedAmount,
+            breachOfCondition: r.breachOfCondition,
+            inspectingOfficer: r.inspectingOfficer,
+            remarks: r.remarks,
+          }
+          // Location columns = values selected in the dropdowns
+          LOCATION_COLUMNS.forEach((c) => {
+            row[c.key] = selection[c.key] || ''
+          })
+          return row
+        }),
+      )
+
+      setFetched(true)
+      if (rows.length > 0) successToast('Records Fetched!!')
+      else infoToast('सदर गाव नमुना निरंक आहे.')
+    } catch (err) {
+      console.error('getForm1CReport error:', err)
+      errorToast(err?.response?.data?.message || 'डेटा मिळवताना त्रुटी आली')
+      setReportData([])
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  /* ---------------- Rows grouped by १क clause ---------------- */
+  const sections = useMemo(
+    () => CLAUSES.map((c) => ({ ...c, rows: reportData.filter((r) => r.clause === c.id) })),
+    [reportData],
+  )
+
+  /* ---------------- Excel: one flat row per record, in table order ---------------- */
+  const excelData = useMemo(
+    () =>
+      sections.flatMap((section) =>
+        section.rows.map((row, index) => {
+          const out = { 'प्रकार (१क)': section.title, 'अ.क्र': index + 1 }
+          visibleLocCols.forEach((c) => {
+            out[c.label] = show(row[c.key])
+          })
+          FORM_COLUMNS.forEach((c) => {
+            out[c.label] = show(row[c.key])
+          })
+          return out
+        }),
+      ),
+    [sections, visibleLocCols],
+  )
+
+  /* ---------------- Table body ---------------- */
+  const renderBody = () => {
+    if (loading) {
+      return (
+        <tr>
+          <td colSpan={totalColumns} style={messageRowStyle}>
+            लोड होत आहे...
+          </td>
+        </tr>
+      )
+    }
+    if (!fetched) {
+      return (
+        <tr>
+          <td colSpan={totalColumns} style={messageRowStyle}>
+            {selection.village
+              ? 'डेटा पाहण्यासाठी "डेटा मिळवा" बटण दाबा'
+              : 'कृपया गाव निवडा व "डेटा मिळवा" बटण दाबा'}
+          </td>
+        </tr>
+      )
+    }
+    if (reportData.length === 0) {
+      return (
+        <tr>
+          <td colSpan={totalColumns} style={messageRowStyle}>
+            सदर गाव नमुना निरंक आहे.
+          </td>
+        </tr>
+      )
+    }
+
+    return sections.map((section) => (
+      <React.Fragment key={section.id}>
+        <tr>
+          <td colSpan={totalColumns} style={sectionRowStyle}>
+            {section.title}
+          </td>
+        </tr>
+        {section.rows.length === 0 ? (
+          <tr>
+            <td colSpan={totalColumns} style={nirankRowStyle}>
+              निरंक
+            </td>
+          </tr>
+        ) : (
+          section.rows.map((row, index) => (
+            <tr key={`${section.id}-${row.id}-${index}`}>
+              <td>{index + 1}</td>
+              {visibleLocCols.map((c) => (
+                <td key={c.key}>{show(row[c.key])}</td>
+              ))}
+              {FORM_COLUMNS.map((c) => (
+                <td key={c.key}>{show(row[c.key])}</td>
+              ))}
+            </tr>
+          ))
+        )}
+      </React.Fragment>
+    ))
+  }
+
+  /* ---------------- Render ---------------- */
   return (
     <div className="mr-container">
       <Toast />
-      
+
       {/* Page Header */}
       <div className="mr-page-header">
         <h1 className="mr-page-title">मंडळातील शासनाने निहित केलेल्या विविध जमिनीची नोंदवही</h1>
       </div>
 
-      {/* Filter Card */}
-      <div className="mr-card">
-        <div className="mr-card-body">
-          <div className="mr-filter-grid">
-            
-            <div className="mr-form-group">
-              <label className="mr-form-label">जिल्हा</label>
-              <input type="text" className="mr-input" value="नागपूर" disabled />
-            </div>
-
-            <div className="mr-form-group">
-              <label className="mr-form-label">तालुका</label>
-              <input type="text" className="mr-input" value="कुही" disabled />
-            </div>
-
-            <div className="mr-form-group">
-              <label className="mr-form-label">मंडळ</label>
-              <select className="mr-input">
-                <option value="">-- निवडा --</option>
-                <option value="111">Mandal 1</option>
-                <option value="112">Mandal 2</option>
-              </select>
-            </div>
-
-            <div className="mr-form-group">
-              <label className="mr-form-label">साझा</label>
-              <select className="mr-input">
-                <option value="">-- निवडा --</option>
-                <option value="111">sajja 1</option>
-                <option value="112">sajja 2</option>
-                <option value="113">sajja 3</option>
-              </select>
-            </div>
-
-            <div className="mr-form-group">
-              <label className="mr-form-label">गाव</label>
-              <select className="mr-input">
-                <option value="">-- निवडा --</option>
-                <option value="111">111</option>
-              </select>
-            </div>
-
-            <div className="mr-form-group">
-              <label className="mr-form-label">महसुल वर्ष</label>
-              <select className="mr-input">
-                <option value="">-- निवडा --</option>
-                <option value="2023-24">2023-24</option>
-                <option value="2024-25">2024-25</option>
-                <option value="2025-26">2025-26</option>
-              </select>
-            </div>
-
-            <div className="mr-form-group">
-              <button className="mr-btn-primary" onClick={() => console.log('Fetch Data')}>
-                Show Data
-              </button>
-            </div>
-
-          </div>
-        </div>
-      </div>
+      {/* Reusable role-wise location filter (Form 1C has no revenue year) */}
+      <RoleWiseLocationFilter onChange={setSelection} roleLevel={roleLevel} showRevenueYear={false}>
+        <button className="mr-btn-primary" onClick={fetchReport} disabled={loading}>
+          {loading ? 'लोड होत आहे…' : 'डेटा मिळवा'}
+        </button>
+      </RoleWiseLocationFilter>
 
       {/* Info Banner */}
       <div className="mr-info-banner">
@@ -115,83 +273,63 @@ const MandalNamuna6b = () => {
         </div>
         <div className="mr-info-item">
           <span className="mr-info-label">मंडळाचे नाव</span>
-          <span className="mr-info-value">हवेली</span>
+          <span className="mr-info-value">{selection.circleName || '—'}</span>
         </div>
         <div className="mr-info-item">
           <span className="mr-info-label">संपर्क क्र.</span>
           <span className="mr-info-value">9960718207</span>
         </div>
+        {selection.villageName && (
+          <div className="mr-info-item">
+            <span className="mr-info-label">निवडलेले गाव</span>
+            <span className="mr-info-value">{selection.villageName}</span>
+          </div>
+        )}
       </div>
 
       {/* Data Table Card */}
       <div className="mr-card">
         <div className="mr-card-header">
-          <h2 className="mr-card-title">शासनाने निहित केलेल्या जमिनीची नोंदवही</h2>
+          <h2 className="mr-card-title">शासनाने निहित केलेल्या विविध जमिनीची नोंदवही</h2>
           <ExcelDownloadButton
-            data={reportData}
-            fileName="mandal_government_land"
-            sheetName="Government Land"
+            data={excelData}
+            fileName="mandal_nihit_jamin"
+            sheetName="Nihit Jamin"
             buttonText="Download Excel"
           />
         </div>
-        
+
         <div className="mr-card-body" style={{ padding: 0 }}>
-          <div className="mr-table-wrapper">
-            <table className="mr-table">
+          {/* Fit-to-screen: text wraps in cells, no horizontal scrollbar */}
+          <div className="mr-table-wrapper mr-table-wrapper--fit">
+            <table className="mr-table mr-table--fit">
               <thead>
-                {/* Main Header Row */}
                 <tr>
                   <th rowSpan="2">अ.क्र</th>
-                  <th rowSpan="2">गाव/साझा</th>
-                  <th rowSpan="2">आदेश क्र. व दिनांक</th>
-                  <th rowSpan="2">भूमापन क्रमांक</th>
-                  
-                  {/* Grouped Header 1 */}
-                  <th colSpan="2" style={{ textAlign: 'center', borderBottom: '1px solid var(--mr-border)' }}>
-                    क्षेत्र
-                  </th>
-                  
-                  {/* Grouped Header 2 */}
-                  <th colSpan="2" style={{ textAlign: 'center', borderBottom: '1px solid var(--mr-border)' }}>
-                    आकार
-                  </th>
-
-                  <th rowSpan="2">प्रदानाचा प्रकार (कब्जेहक्क/ भाडेपट्टा)</th>
-                  <th rowSpan="2">कालावधी</th>
-                  <th rowSpan="2">वहिवाटदाराचे नाव</th>
+                  {visibleLocCols.map((c) => (
+                    <th key={c.key} rowSpan="2">
+                      {c.label}
+                    </th>
+                  ))}
+                  {FORM_COLUMNS.map((c) => (
+                    <th key={c.key}>{c.label}</th>
+                  ))}
                 </tr>
-                
-                {/* Sub-Header Row */}
+                {/* Column numbers, as in eChawadi */}
                 <tr>
-                  <th style={{ fontSize: '0.75rem' }}>हे.</th>
-                  <th style={{ fontSize: '0.75rem' }}>आर.</th>
-                  <th style={{ fontSize: '0.75rem' }}>रु.</th>
-                  <th style={{ fontSize: '0.75rem' }}>पै.</th>
+                  {FORM_COLUMNS.map((c, i) => (
+                    <th key={c.key} style={{ fontSize: '0.75rem', textAlign: 'center' }}>
+                      {i + 1}
+                    </th>
+                  ))}
                 </tr>
               </thead>
-              
-              <tbody>
-                {reportData.map((row, index) => (
-                  <tr key={row.id}>
-                    <td>{index + 1}</td>
-                    <td>{row.villageSajja}</td>
-                    <td>{row.orderNoDate}</td>
-                    <td>{row.surveyNo}</td>
-                    <td>{row.areaHectare}</td>
-                    <td>{row.areaAre}</td>
-                    <td>{row.aakarRupee}</td>
-                    <td>{row.aakarPaise}</td>
-                    <td>{row.grantType}</td>
-                    <td>{row.period}</td>
-                    <td>{row.occupantName}</td>
-                  </tr>
-                ))}
-              </tbody>
+
+              <tbody>{renderBody()}</tbody>
             </table>
           </div>
         </div>
       </div>
-
     </div>
   )
 }

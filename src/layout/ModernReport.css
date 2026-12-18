@@ -336,3 +336,40 @@
 @keyframes mr-spin {
   to { transform: rotate(360deg); }
 }
+
+/* --- Fit-to-screen table (opt-in) ---
+   Use: <div className="mr-table-wrapper mr-table-wrapper--fit">
+          <table className="mr-table mr-table--fit">
+   Text wraps inside cells so the table never goes wider than the screen
+   and no horizontal scrollbar appears. */
+.mr-table-wrapper--fit {
+  overflow-x: hidden;
+}
+
+.mr-table--fit {
+  width: 100%;
+  table-layout: auto;
+}
+
+.mr-table--fit th,
+.mr-table--fit td,
+.mr-table--fit thead tr:nth-child(2) th {
+  white-space: normal;      /* allow wrapping (base table uses nowrap) */
+  overflow-wrap: anywhere;  /* long words/numbers may break so columns can shrink */
+  padding: 8px 6px;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  vertical-align: top;
+}
+
+.mr-table--fit th {
+  text-align: center;
+  vertical-align: middle;
+  text-transform: none;
+  letter-spacing: 0;
+  border: 1px solid var(--mr-border);
+}
+
+.mr-table--fit td {
+  border-right: 1px solid var(--mr-border);
+}
