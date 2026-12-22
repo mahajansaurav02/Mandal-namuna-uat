@@ -83,6 +83,7 @@ const Login = () => {
     localStorage.setItem('echHost', data?.echHost)
     localStorage.setItem('mhrHost', data?.mhrHost)
     localStorage.setItem('revenueYear', JSON.stringify(data?.revenueYear))
+    localStorage.setItem('talukaLst', JSON.stringify(data?.talukaLst))
     localStorage.setItem('roles', data?.roles)
     localStorage.setItem('niranks', data?.niranks)
     localStorage.setItem('villageData', JSON.stringify(data?.villages))

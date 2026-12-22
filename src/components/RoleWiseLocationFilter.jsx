@@ -1,8 +1,10 @@
 /* eslint-disable prettier/prettier */
 import React, { useState, useEffect, useMemo } from 'react'
 import { getRoleLevel, ROLE_LEVEL } from 'src/utils/roles'
+import URLS from 'src/URLS'
 import './VillageSelector.css'
 import './RoleWiseLocationFilter.css'
+import api from 'src/api/api'
 
 /* ------------------------------------------------------------------ */
 /*  Small presentational dropdown                                      */
@@ -46,54 +48,251 @@ const readVillageData = () => {
   }
 }
 
-// A village matches a filter when no filter is set, or when the village
-// doesn't carry that field yet (e.g. districtCode — backend may add it later).
-const matches = (v, field, value) =>
-  !value || v[field] === undefined || v[field] === null || String(v[field]) === String(value)
+const readLoginData = () => {
+  const keys = ['userData', 'loginData', 'user', 'authData']
+  for (const key of keys) {
+    try {
+      const raw = localStorage.getItem(key)
+      if (!raw) continue
+      const parsed = JSON.parse(raw)
+      if (parsed && typeof parsed === 'object') return parsed
+    } catch {
+      /* ignore */
+    }
+  }
+  return {}
+}
 
-const sortByLabel = (list) => list.sort((a, b) => String(a.label).localeCompare(String(b.label), 'mr'))
+const readTalukaLst = () => {
+  try {
+    const raw = localStorage.getItem('talukaLst')
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed : []
+  } catch (err) {
+    console.error('Error parsing talukaLst from localStorage:', err)
+    return []
+  }
+}
+
+const ENCRY_KEYS = ['echDbName', 'echSchemaName', 'mhrDbName', 'mhrSchemaName', 'echHost', 'mhrHost']
+
+const readEncryHeaders = () => {
+  const out = {}
+  ENCRY_KEYS.forEach((k) => {
+    const v = localStorage.getItem(k)
+    if (v) out[k] = v
+  })
+  return out
+}
+
+const persistEncry = (json) => {
+  if (!json) return false
+  let changed = false
+
+  const setIfChanged = (k, v) => {
+    if (v !== undefined && v !== null && localStorage.getItem(k) !== String(v)) {
+      localStorage.setItem(k, v)
+      changed = true
+    }
+  }
+
+  const trySave = (obj) => {
+    if (!obj || typeof obj !== 'object') return
+    if (obj.encryHeaders && typeof obj.encryHeaders === 'object') {
+      Object.entries(obj.encryHeaders).forEach(([k, v]) => setIfChanged(k, v))
+    }
+    ENCRY_KEYS.forEach((k) => {
+      if (obj[k]) setIfChanged(k, obj[k])
+    })
+  }
+
+  trySave(json)
+  trySave(json.data)
+  trySave(json.result)
+  trySave(json.response)
+
+  if (changed) {
+    console.log('✅ encryHeaders updated:', readEncryHeaders())
+  }
+  return changed
+}
+
+const extractJson = async (res) => {
+  if (res && typeof res.json === 'function') return await res.json()
+  if (res && res.data !== undefined) return res.data
+  return res
+}
+
+const assertOk = (res) => {
+  if (res && typeof res.ok === 'boolean' && !res.ok) {
+    throw new Error(`API failed: ${res.status}`)
+  }
+  if (res && typeof res.status === 'number' && res.status >= 400) {
+    throw new Error(`API failed: ${res.status}`)
+  }
+}
+
+const trimStr = (v) => (v === undefined || v === null ? '' : String(v).trim())
+
+const matches = (v, field, value) =>
+  !value ||
+  v[field] === undefined ||
+  v[field] === null ||
+  trimStr(v[field]) === trimStr(value)
+
+const sortByLabel = (list) =>
+  list.sort((a, b) => String(a.label).localeCompare(String(b.label), 'mr'))
 
 const uniqueOptions = (rows, codeKey, getLabel) => {
   const map = new Map()
   rows.forEach((v) => {
-    const code = v[codeKey]
-    if (code !== undefined && code !== null && code !== '' && !map.has(String(code))) {
-      map.set(String(code), getLabel(v))
+    const code = trimStr(v[codeKey])
+    if (code !== '' && !map.has(code)) {
+      map.set(code, getLabel(v))
     }
   })
   return sortByLabel(Array.from(map.entries()).map(([value, label]) => ({ value, label })))
 }
 
-const labelOf = (options, value) => options.find((o) => String(o.value) === String(value))?.label || ''
+const labelOf = (options, value) =>
+  options.find((o) => String(o.value) === String(value))?.label || ''
+
+const normalizeMandals = (payload) => {
+  let arr = []
+  if (Array.isArray(payload)) arr = payload
+  else if (Array.isArray(payload?.data)) arr = payload.data
+  else if (Array.isArray(payload?.mandals)) arr = payload.mandals
+  else if (Array.isArray(payload?.data?.mandals)) arr = payload.data.mandals
+  else if (Array.isArray(payload?.data?.list)) arr = payload.data.list
+  else if (Array.isArray(payload?.result)) arr = payload.result
+  else if (Array.isArray(payload?.response)) arr = payload.response
+
+  const map = new Map()
+  arr.forEach((m) => {
+    const code = trimStr(
+      m.mandalCode ?? m.circleCode ?? m.code ?? m.mandal_code ?? m.circle_code ?? m.id,
+    )
+    const name = trimStr(
+      m.mandalName ?? m.circleName ?? m.name ?? m.mandal_name ?? m.circle_name ?? '',
+    )
+    if (code !== '' && !map.has(code)) {
+      map.set(code, name || code)
+    }
+  })
+  return sortByLabel(Array.from(map.entries()).map(([value, label]) => ({ value, label })))
+}
+
+// Returns { sajjas: [{value,label}], villages: [{value,label,sajjaCode}] }
+const normalizeSajjaRows = (payload) => {
+  let arr = []
+  if (Array.isArray(payload)) arr = payload
+  else if (Array.isArray(payload?.data)) arr = payload.data
+  else if (Array.isArray(payload?.sajjas)) arr = payload.sajjas
+  else if (Array.isArray(payload?.data?.sajjas)) arr = payload.data.sajjas
+  else if (Array.isArray(payload?.data?.list)) arr = payload.data.list
+  else if (Array.isArray(payload?.result)) arr = payload.result
+  else if (Array.isArray(payload?.response)) arr = payload.response
+  else if (Array.isArray(payload?.sajjaList)) arr = payload.sajjaList
+  else if (Array.isArray(payload?.data?.sajjaList)) arr = payload.data.sajjaList
+
+  const sajjaMap = new Map()
+  const villageMap = new Map()
+
+  arr.forEach((s) => {
+    const sCode = trimStr(s.sajjaCode ?? s.sajja_code ?? s.code ?? s.sajjaId ?? s.id)
+    const sName = trimStr(s.sajjaName ?? s.sajja_name ?? s.name ?? s.sajja ?? '')
+    if (sCode !== '' && !sajjaMap.has(sCode)) {
+      sajjaMap.set(sCode, sName || sCode)
+    }
+
+    const vCode = trimStr(s.villageCode ?? s.village_code ?? s.vCode ?? s.cCode)
+    const vName = trimStr(s.villageName ?? s.village_name ?? s.name ?? '')
+    if (vCode !== '' && !villageMap.has(vCode)) {
+      villageMap.set(vCode, {
+        value: vCode,
+        label: vName || vCode,
+        sajjaCode: sCode,
+      })
+    }
+  })
+
+  const sajjas = sortByLabel(
+    Array.from(sajjaMap.entries()).map(([value, label]) => ({ value, label })),
+  )
+  const villages = Array.from(villageMap.values()).sort((a, b) =>
+    String(a.label).localeCompare(String(b.label), 'mr'),
+  )
+  return { sajjas, villages }
+}
+
+const normalizeDropDownExtras = (payload) => {
+  const data = payload?.data ?? payload ?? {}
+  const pickArr = (...candidates) => {
+    for (const c of candidates) {
+      if (Array.isArray(c)) return c
+    }
+    return []
+  }
+  const mandalRaw = pickArr(data.mandalList, data.mandals, data.circleList, data.circles)
+  const sajjaRaw = pickArr(data.sajjaList, data.sajjas, data.sajjaLst)
+
+  const toOpts = (rows, codeKeys, nameKeys) => {
+    const map = new Map()
+    rows.forEach((r) => {
+      let code = ''
+      for (const k of codeKeys) {
+        if (r?.[k] !== undefined && r?.[k] !== null && trimStr(r[k]) !== '') {
+          code = trimStr(r[k])
+          break
+        }
+      }
+      let name = ''
+      for (const k of nameKeys) {
+        if (r?.[k] !== undefined && r?.[k] !== null && trimStr(r[k]) !== '') {
+          name = trimStr(r[k])
+          break
+        }
+      }
+      if (code !== '' && !map.has(code)) {
+        map.set(code, name || code)
+      }
+    })
+    return sortByLabel(Array.from(map.entries()).map(([value, label]) => ({ value, label })))
+  }
+
+  return {
+    mandals: toOpts(
+      mandalRaw,
+      ['mandalCode', 'circleCode', 'code', 'mandal_code', 'circle_code', 'cCode'],
+      ['mandalName', 'circleName', 'name', 'mandal_name', 'circle_name'],
+    ),
+    sajjas: toOpts(
+      sajjaRaw,
+      ['sajjaCode', 'code', 'sajja_code'],
+      ['sajjaName', 'name', 'sajja_name'],
+    ),
+  }
+}
 
 const DEFAULT_REVENUE_YEARS = [
   { value: '2026-27', label: '2026-27' },
   { value: '2025-26', label: '2025-26' },
 ]
 
-// Maharashtra's 6 revenue divisions. Static for now — no backend field/API yet.
 const DIVISION_OPTIONS = [
-  { value: 'KONKAN', label: 'कोकण' },
-  { value: 'NASHIK', label: 'नाशिक' },
-  { value: 'PUNE', label: 'पुणे' },
-  { value: 'CHHATRAPATI_SAMBHAJINAGAR', label: 'छत्रपती संभाजीनगर' },
-  { value: 'AMRAVATI', label: 'अमरावती' },
-  { value: 'NAGPUR', label: 'नागपूर' },
+  { value: '1', label: 'अमरावती' },
+  { value: '2', label: 'छत्रपती संभाजीनगर' },
+  { value: '3', label: 'कोकण' },
+  { value: '4', label: 'नागपूर' },
+  { value: '5', label: 'नाशिक' },
+  { value: '6', label: 'पुणे' },
 ]
 
-// TODO: populate from backend once उपविभाग API / villageData field exists
 const SUBDIVISION_OPTIONS = []
 
 /* ------------------------------------------------------------------ */
 /*  Role-wise Location Filter                                          */
-/*                                                                     */
-/*  Dropdowns enabled by role level (मंडळ/साजा/गाव always enabled):      */
-/*    1 Mandal      : मंडळ, साजा, गाव                                   */
-/*    2 Tahsildar   : + तालुका                                          */
-/*    3 SDO         : + उपविभाग                                        */
-/*    4 DDC / DDE   : + जिल्हा                                          */
-/*    5 SC          : + विभाग                                          */
-/*  Locked dropdowns show the logged-in user's own value.             */
 /* ------------------------------------------------------------------ */
 const RoleWiseLocationFilter = ({
   onChange,
@@ -104,29 +303,41 @@ const RoleWiseLocationFilter = ({
   children,
 }) => {
   const level = useMemo(() => roleLevel ?? getRoleLevel(), [roleLevel])
-  const divisionEnabled = level >= ROLE_LEVEL.SC
-  const districtEnabled = level >= ROLE_LEVEL.DDC
-  const subDivisionEnabled = level >= ROLE_LEVEL.SDO
-  const talukaEnabled = level >= ROLE_LEVEL.TAHSIL
-  // मंडळ is select for every role in the matrix, including Mandal itself.
-  const circleEnabled = true
 
-  /* ---------------- Source data (login) ---------------- */
+  /* ---------------- Source data ---------------- */
+  const loginData = useMemo(readLoginData, [])
   const villageData = useMemo(readVillageData, [])
   const first = villageData[0] || {}
 
-  const lsDistrictCode = localStorage.getItem('districtCode') || ''
-  const lsDistrictName = localStorage.getItem('districtName') || ''
+  const desg = loginData.desg || localStorage.getItem('desg') || ''
+  const isDDE = desg === 'DDE' || desg === 'DDC'
+
+  const talukaLst = useMemo(() => {
+    const ls = readTalukaLst()
+    if (ls.length) return ls
+    return Array.isArray(loginData.talukaLst) ? loginData.talukaLst : []
+  }, [loginData])
+
+  const lsDistrictCode = localStorage.getItem('districtCode') || loginData.districtCode || ''
+  const lsDistrictName = localStorage.getItem('districtName') || loginData.districtName || ''
   const lsTalukaCode = localStorage.getItem('talukaCode') || ''
   const lsTalukaName = localStorage.getItem('talukaName') || ''
+  const lsDivisionCode = localStorage.getItem('divisionCode') || loginData.divisionCode || ''
 
-  // Values shown when a dropdown is locked (user's own jurisdiction)
+  const divisionEnabled = level >= ROLE_LEVEL.SC
+  const districtEnabled = isDDE ? false : level >= ROLE_LEVEL.DDC
+  const subDivisionEnabled = level === ROLE_LEVEL.SDO
+  const talukaEnabled = isDDE ? true : level >= ROLE_LEVEL.TAHSIL
+  const circleEnabled = true
+
   const defaultDistrict = first.districtCode || lsDistrictCode
   const defaultTaluka = first.talukaCode || lsTalukaCode
   const defaultCircle = first.circleCode || ''
-  // TODO: no backend field for the user's own division/sub-division yet — locked
-  // dropdowns show blank until villageData/profile carries divisionCode/subDivisionCode.
-  const defaultDivision = ''
+  const challanDivisionCode =
+    Array.isArray(loginData.challanHeads) && loginData.challanHeads[0]?.divisionCode
+      ? String(loginData.challanHeads[0].divisionCode)
+      : ''
+  const defaultDivision = first.divisionCode || lsDivisionCode || challanDivisionCode
   const defaultSubDivision = ''
 
   /* ---------------- Selected values ---------------- */
@@ -139,13 +350,193 @@ const RoleWiseLocationFilter = ({
   const [selVillage, setSelVillage] = useState('')
   const [selYear, setSelYear] = useState(initialRevenueYear)
 
+  /* ---------------- API state ---------------- */
+  const [mandals, setMandals] = useState([])
+  const [loadingMandals, setLoadingMandals] = useState(false)
+
+  const [sajjas, setSajjas] = useState([])
+  const [apiVillages, setApiVillages] = useState([])
+  const [loadingSajjas, setLoadingSajjas] = useState(false)
+
+  const [extraDropdowns, setExtraDropdowns] = useState({ mandals: [], sajjas: [] })
+  const [loadingDropDowns, setLoadingDropDowns] = useState(false)
+
+  const [encryVersion, setEncryVersion] = useState(0)
+  const [headersLoaded, setHeadersLoaded] = useState(() => Object.keys(readEncryHeaders()).length > 0)
+
   const divisionValue = divisionEnabled ? selDivision : String(defaultDivision || '')
   const districtValue = districtEnabled ? selDistrict : String(defaultDistrict || '')
   const subDivisionValue = subDivisionEnabled ? selSubDivision : String(defaultSubDivision || '')
   const talukaValue = talukaEnabled ? selTaluka : String(defaultTaluka || '')
   const circleValue = circleEnabled ? selCircle : String(defaultCircle || '')
 
-  /* ---------------- Cascading filters (only enabled levels filter) ---------------- */
+  const getAuthToken = () =>
+    localStorage.getItem('accessToken') || loginData.accessToken || ''
+
+  const buildHeaders = () => {
+    const token = getAuthToken()
+    const hdrs = {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...readEncryHeaders(),
+    }
+    console.log('📤 Request headers:', hdrs)
+    return hdrs
+  }
+
+  /* ---------------- 1) Fetch getDropDownsVillage for encryHeaders ---------------- */
+  useEffect(() => {
+    const distCode = districtValue || lsDistrictCode
+    const talukaCodeValue = talukaValue
+
+    if (!distCode || !talukaCodeValue) {
+      setExtraDropdowns({ mandals: [], sajjas: [] })
+      return
+    }
+
+    let cancelled = false
+    const controller = new AbortController()
+
+    const fetchVillageDropdowns = async () => {
+      setLoadingDropDowns(true)
+      try {
+        const url = `${URLS.BaseURL}/landRevenue/getDropDownsVillage?districtCode=${encodeURIComponent(
+          trimStr(distCode),
+        )}&talukaCode=${encodeURIComponent(trimStr(talukaCodeValue))}`
+        const res = await api.get(url, {
+          headers: buildHeaders(),
+          signal: controller.signal,
+        })
+        assertOk(res)
+        const json = await extractJson(res)
+
+        if (persistEncry(json)) {
+          setEncryVersion((v) => v + 1)
+        }
+
+        if (!cancelled) setExtraDropdowns(normalizeDropDownExtras(json))
+      } catch (err) {
+        if (err?.name !== 'AbortError' && err?.code !== 'ERR_CANCELED') {
+          console.error('Error fetching getDropDownsVillage:', err)
+          if (!cancelled) setExtraDropdowns({ mandals: [], sajjas: [] })
+        }
+      } finally {
+        if (!cancelled) {
+          setLoadingDropDowns(false)
+          setHeadersLoaded(true)
+        }
+      }
+    }
+
+    fetchVillageDropdowns()
+    return () => {
+      cancelled = true
+      controller.abort()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [districtValue, talukaValue, lsDistrictCode, loginData])
+
+  /* ---------------- 2) Fetch mandals when taluka + headers ready ---------------- */
+  useEffect(() => {
+    const code = trimStr(talukaValue)
+    if (!code) {
+      setMandals([])
+      return
+    }
+    if (!headersLoaded) return
+
+    let cancelled = false
+    const controller = new AbortController()
+
+    const fetchMandals = async () => {
+      setLoadingMandals(true)
+      try {
+        const url = `${URLS.AuthURL}/getMandalsByTalukaCode/${encodeURIComponent(code)}`
+        const res = await api.get(url, {
+          headers: buildHeaders(),
+          signal: controller.signal,
+        })
+        assertOk(res)
+        const json = await extractJson(res)
+
+        if (persistEncry(json)) {
+          setEncryVersion((v) => v + 1)
+        }
+
+        if (!cancelled) setMandals(normalizeMandals(json))
+      } catch (err) {
+        if (err?.name !== 'AbortError' && err?.code !== 'ERR_CANCELED') {
+          console.error('Error fetching mandals:', err)
+          if (!cancelled) setMandals([])
+        }
+      } finally {
+        if (!cancelled) setLoadingMandals(false)
+      }
+    }
+
+    fetchMandals()
+    return () => {
+      cancelled = true
+      controller.abort()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [talukaValue, loginData, encryVersion, headersLoaded])
+
+  /* ---------------- 3) Fetch sajjas + villages when circle selected ---------------- */
+  useEffect(() => {
+    const code = trimStr(circleValue)
+    if (!code) {
+      setSajjas([])
+      setApiVillages([])
+      return
+    }
+    if (!headersLoaded) return
+
+    let cancelled = false
+    const controller = new AbortController()
+
+    const fetchSajjas = async () => {
+      setLoadingSajjas(true)
+      try {
+        const url = `${URLS.AuthURL}/getSajjasByCircleCode/${encodeURIComponent(code)}`
+        const res = await api.get(url, {
+          headers: buildHeaders(),
+          signal: controller.signal,
+        })
+        assertOk(res)
+        const json = await extractJson(res)
+
+        if (persistEncry(json)) {
+          setEncryVersion((v) => v + 1)
+        }
+
+        if (!cancelled) {
+          const { sajjas: sOpts, villages: vOpts } = normalizeSajjaRows(json)
+          setSajjas(sOpts)
+          setApiVillages(vOpts)
+        }
+      } catch (err) {
+        if (err?.name !== 'AbortError' && err?.code !== 'ERR_CANCELED') {
+          console.error('Error fetching sajjas:', err)
+          if (!cancelled) {
+            setSajjas([])
+            setApiVillages([])
+          }
+        }
+      } finally {
+        if (!cancelled) setLoadingSajjas(false)
+      }
+    }
+
+    fetchSajjas()
+    return () => {
+      cancelled = true
+      controller.abort()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [circleValue, loginData, encryVersion, headersLoaded])
+
+  /* ---------------- Cascading filters (villageData) ---------------- */
   const byDistrict = useMemo(
     () => villageData.filter((v) => matches(v, 'districtCode', districtEnabled ? selDistrict : '')),
     [villageData, districtEnabled, selDistrict],
@@ -160,51 +551,78 @@ const RoleWiseLocationFilter = ({
   )
 
   /* ---------------- Options ---------------- */
-  // विभाग/उपविभाग have no backend-linked villageData fields yet, so they don't
-  // cascade-filter anything below them for now — see TODO on DIVISION_OPTIONS/SUBDIVISION_OPTIONS.
-  const divisionOptions = DIVISION_OPTIONS
+  const divisionOptions = useMemo(() => {
+    const opts = [...DIVISION_OPTIONS]
+    if (lsDivisionCode && !opts.some((o) => String(o.value) === String(lsDivisionCode))) {
+      opts.push({
+        value: String(lsDivisionCode),
+        label: localStorage.getItem('divisionName') || String(lsDivisionCode),
+      })
+    }
+    return opts
+  }, [lsDivisionCode])
+
   const subDivisionOptions = SUBDIVISION_OPTIONS
 
-  // TODO: replace district / taluka lists with APIs when backend provides them
   const districtOptions = useMemo(() => {
     const opts = uniqueOptions(villageData, 'districtCode', (v) => v.districtName || v.districtCode)
-    if (lsDistrictCode && !opts.some((o) => o.value === String(lsDistrictCode))) {
-      opts.push({ value: String(lsDistrictCode), label: lsDistrictName || lsDistrictCode })
+    if (lsDistrictCode && !opts.some((o) => String(o.value) === String(lsDistrictCode))) {
+      opts.push({ value: String(lsDistrictCode), label: lsDistrictName || String(lsDistrictCode) })
     }
     return opts
   }, [villageData, lsDistrictCode, lsDistrictName])
 
   const talukaOptions = useMemo(() => {
+    if (isDDE && talukaLst.length) {
+      const map = new Map()
+      talukaLst.forEach((t) => {
+        const code = trimStr(t.talukaCode)
+        const name = trimStr(t.talukaName)
+        if (code !== '' && !map.has(code)) {
+          map.set(code, name || code)
+        }
+      })
+      return sortByLabel(Array.from(map.entries()).map(([value, label]) => ({ value, label })))
+    }
+
     const getLabel = (v) =>
-      v.talukaName || (String(v.talukaCode) === String(lsTalukaCode) ? lsTalukaName : '') || v.talukaCode
+      v.talukaName || (trimStr(v.talukaCode) === trimStr(lsTalukaCode) ? lsTalukaName : '') || v.talukaCode
     const opts = uniqueOptions(byDistrict, 'talukaCode', getLabel)
-    if (lsTalukaCode && !opts.some((o) => o.value === String(lsTalukaCode))) {
-      opts.push({ value: String(lsTalukaCode), label: lsTalukaName || lsTalukaCode })
+    if (lsTalukaCode && !opts.some((o) => String(o.value) === String(lsTalukaCode))) {
+      opts.push({ value: String(lsTalukaCode), label: lsTalukaName || String(lsTalukaCode) })
     }
     return opts
-  }, [byDistrict, lsTalukaCode, lsTalukaName])
+  }, [isDDE, talukaLst, byDistrict, lsTalukaCode, lsTalukaName])
 
-  const circleOptions = useMemo(
-    () => uniqueOptions(byTaluka, 'circleCode', (v) => v.circleName || v.circleCode),
-    [byTaluka],
-  )
+  const circleOptions = useMemo(() => {
+    if (mandals.length) return mandals
+    if (extraDropdowns.mandals.length) return extraDropdowns.mandals
+    return uniqueOptions(byTaluka, 'circleCode', (v) => v.circleName || v.circleCode)
+  }, [mandals, extraDropdowns.mandals, byTaluka])
 
-  const sajjaOptions = useMemo(
-    () => uniqueOptions(byCircle.filter((v) => v.sajjaName), 'sajjaCode', (v) => v.sajjaName),
-    [byCircle],
-  )
+  // Sajja options: API → extras → villageData
+  const sajjaOptions = useMemo(() => {
+    if (sajjas.length) return sajjas
+    if (extraDropdowns.sajjas.length) return extraDropdowns.sajjas
+    return uniqueOptions(byCircle.filter((v) => v.sajjaName), 'sajjaCode', (v) => v.sajjaName)
+  }, [sajjas, extraDropdowns.sajjas, byCircle])
 
-  const villageOptions = useMemo(
-    () =>
-      sortByLabel(
-        byCircle
-          .filter((v) => !selSajja || String(v.sajjaCode) === String(selSajja))
-          .map((v) => ({ value: v.cCode, label: v.villageName })),
-      ),
-    [byCircle, selSajja],
-  )
+  // Village options: API villages (filtered by selected sajja) → villageData fallback
+  const villageOptions = useMemo(() => {
+    if (apiVillages.length) {
+      const filtered = selSajja
+        ? apiVillages.filter((v) => trimStr(v.sajjaCode) === trimStr(selSajja))
+        : apiVillages
+      return filtered.map((v) => ({ value: v.value, label: v.label }))
+    }
+    return sortByLabel(
+      byCircle
+        .filter((v) => !selSajja || trimStr(v.sajjaCode) === trimStr(selSajja))
+        .map((v) => ({ value: v.cCode, label: v.villageName })),
+    )
+  }, [apiVillages, byCircle, selSajja])
 
-  /* ---------------- Preselect an enabled dropdown that has a single option ---------------- */
+  /* ---------------- Preselect single-option dropdowns ---------------- */
   useEffect(() => {
     if (districtEnabled && !selDistrict && districtOptions.length === 1) setSelDistrict(districtOptions[0].value)
   }, [districtEnabled, selDistrict, districtOptions])
@@ -217,7 +635,18 @@ const RoleWiseLocationFilter = ({
     if (circleEnabled && !selCircle && circleOptions.length === 1) setSelCircle(circleOptions[0].value)
   }, [circleEnabled, selCircle, circleOptions])
 
-  // Clear village if it no longer belongs to the filtered list
+  useEffect(() => {
+    if (selCircle && !circleOptions.some((o) => String(o.value) === String(selCircle))) {
+      setSelCircle('')
+    }
+  }, [circleOptions, selCircle])
+
+  useEffect(() => {
+    if (selSajja && !sajjaOptions.some((o) => String(o.value) === String(selSajja))) {
+      setSelSajja('')
+    }
+  }, [sajjaOptions, selSajja])
+
   useEffect(() => {
     if (selVillage && !villageOptions.some((v) => String(v.value) === String(selVillage))) {
       setSelVillage('')
@@ -228,6 +657,7 @@ const RoleWiseLocationFilter = ({
   useEffect(() => {
     const villageObj = villageData.find((v) => String(v.cCode) === String(selVillage))
     const sajjaObj = villageData.find((v) => String(v.sajjaCode) === String(selSajja))
+    const mandalObj = circleOptions.find((o) => String(o.value) === String(circleValue))
 
     const districtCode = districtValue || lsDistrictCode
     const talukaCode = villageObj?.talukaCode || talukaValue || defaultTaluka
@@ -235,9 +665,9 @@ const RoleWiseLocationFilter = ({
 
     onChange?.({
       village: selVillage,
-      villageName: villageObj?.villageName || '',
+      villageName: villageObj?.villageName || labelOf(villageOptions, selVillage),
       sajja: selSajja,
-      sajjaName: sajjaObj?.sajjaName || villageObj?.sajjaName || '',
+      sajjaName: sajjaObj?.sajjaName || labelOf(sajjaOptions, selSajja),
       revenueYear: selYear,
       division: divisionValue,
       divisionName: labelOf(divisionOptions, divisionValue),
@@ -249,7 +679,11 @@ const RoleWiseLocationFilter = ({
       talukaName: labelOf(talukaOptions, talukaCode) || lsTalukaName,
       circleCode,
       circleName:
-        villageObj?.circleName || labelOf(circleOptions, circleCode) || first.circleName || '',
+        villageObj?.circleName ||
+        mandalObj?.label ||
+        labelOf(circleOptions, circleCode) ||
+        first.circleName ||
+        '',
       roleLevel: level,
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -264,9 +698,18 @@ const RoleWiseLocationFilter = ({
     selYear,
     villageData,
     level,
+    divisionValue,
+    districtValue,
+    talukaValue,
+    divisionOptions,
+    districtOptions,
+    talukaOptions,
+    circleOptions,
+    sajjaOptions,
+    villageOptions,
   ])
 
-  /* ---------------- Handlers (cascade reset) ---------------- */
+  /* ---------------- Handlers ---------------- */
   const handleDivisionChange = (e) => {
     setSelDivision(e.target.value)
     setSelDistrict('')
@@ -329,14 +772,15 @@ const RoleWiseLocationFilter = ({
           onChange={handleDistrictChange}
           disabled={!districtEnabled}
         />
-        <FilterSelect
-          label="उपविभाग"
-          name="subDivision"
-          value={subDivisionValue}
-          options={subDivisionOptions}
-          onChange={handleSubDivisionChange}
-          disabled={!subDivisionEnabled}
-        />
+        {subDivisionEnabled && (
+          <FilterSelect
+            label="उपविभाग"
+            name="subDivision"
+            value={subDivisionValue}
+            options={subDivisionOptions}
+            onChange={handleSubDivisionChange}
+          />
+        )}
         <FilterSelect
           label="तालुका"
           name="taluka"
@@ -351,7 +795,7 @@ const RoleWiseLocationFilter = ({
           value={circleValue}
           options={circleOptions}
           onChange={handleCircleChange}
-          disabled={!circleEnabled}
+          disabled={!circleEnabled || loadingMandals || loadingDropDowns}
         />
         <FilterSelect
           label="सजा"
@@ -359,6 +803,7 @@ const RoleWiseLocationFilter = ({
           value={selSajja}
           options={sajjaOptions}
           onChange={handleSajjaChange}
+          disabled={loadingSajjas}
         />
         <FilterSelect
           label="गाव"
@@ -366,6 +811,7 @@ const RoleWiseLocationFilter = ({
           value={selVillage}
           options={villageOptions}
           onChange={handleVillageChange}
+          disabled={loadingSajjas}
         />
         {showRevenueYear && (
           <FilterSelect
