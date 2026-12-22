@@ -18,9 +18,12 @@
 }
 
 
-/* Ensure the header stays on top of tables and content */
+/* Ensure the header stays on top of tables and content.
+   Sticky (not fixed) keeps it in normal document flow, so when the nav
+   wraps onto a second line the header simply grows and pushes the page
+   content down automatically - no spacer height to keep in sync. */
 .clarasight-header {
-  position: fixed !important;
+  position: sticky !important;
   top: 0;
   left: 0;
   right: 0;
@@ -28,22 +31,9 @@
   width: 100%;
 }
 
-/* 
-  This spacer pushes the page content down so it doesn't hide 
-  behind the fixed navbar. 
-  Adjust '70px' to match the exact height of your navbar.
-*/
+/* No longer needed now that the header is sticky instead of fixed. */
 .header-spacer {
-  height: 70px; 
-  width: 100%;
-  display: block;
-}
-
-/* Mobile adjustment if your mobile menu is taller */
-@media (max-width: 768px) {
-  .header-spacer {
-    height: 60px; /* Adjust based on your mobile header height */
-  }
+  display: none;
 }
 .clarasight-header-wrapper::after {
   content: '';
@@ -83,12 +73,14 @@
 .header-container {
   display: flex !important;
   flex-direction: row !important;
+  flex-wrap: wrap !important; /* wrap sections onto a new line instead of overlapping/cutting off */
   align-items: center !important;
   justify-content: space-between !important; /* Pushes the 3 sections apart */
-  width: 100% !important; 
+  width: 100% !important;
   max-width: 100% !important; /* Forces it to span the whole screen */
-  padding: 0 3rem !important; /* 3rem padding on left and right edges */
-  height: 72px;
+  padding: 0.6rem clamp(1rem, 4vw, 3rem) !important; /* fluid side padding, shrinks before wrap is needed */
+  min-height: 72px;
+  row-gap: 0.5rem;
   position: relative;
   z-index: 2;
   margin: 0 !important;
@@ -99,7 +91,8 @@
   display: flex !important;
   align-items: center !important;
   justify-content: flex-start !important; /* Pushes logo to far left */
-  flex: 1 !important; 
+  flex: 0 1 auto !important;
+  min-width: 0;
 }
 
 /* 2. Center Section: Nav */
@@ -107,7 +100,8 @@
   display: flex !important;
   align-items: center !important;
   justify-content: center !important; /* Keeps nav perfectly centered */
-  flex: 2 !important; 
+  flex: 1 1 auto !important;
+  min-width: 0;
 }
 
 /* 3. Right Section: User Details */
@@ -115,8 +109,10 @@
   display: flex !important;
   align-items: center !important;
   justify-content: flex-end !important; /* Pushes user details to far right */
-  flex: 1 !important; 
+  flex: 0 1 auto !important;
+  min-width: 0;
   gap: 1.5rem;
+  flex-wrap: wrap;
 }
 
 /* ============ Brand ============ */
@@ -157,7 +153,10 @@
 /* ============ Desktop Nav ============ */
 .desktop-nav {
   display: flex;
+  flex-wrap: wrap; /* wrap nav links/dropdowns onto another line if one row is too narrow */
   align-items: center;
+  justify-content: center;
+  row-gap: 0.4rem;
   gap: 0.5rem;
 }
 
@@ -297,13 +296,17 @@
   color: #fff;
 }
 
-@media (max-width: 992px) {
+/* Below this, the row has no room even to wrap nav items legibly -
+   fall back to the existing hamburger/off-canvas menu. Above it (including
+   zoomed-in desktop widths that used to fall into this gap), the nav wraps
+   onto additional lines instead of disappearing. */
+@media (max-width: 768px) {
   .header-center { display: none !important; }
   .lang-selector-wrap { display: none; }
   .mobile-toggle { display: block; }
-  .header-container { padding: 0 1.5rem !important; }
+  .header-container { padding: 0.6rem 1.5rem !important; }
   .clarasight-header-wrapper::after { width: 150px; }
-  
+
   .header-left { flex: 1 !important; }
   .header-right { flex: 1 !important; }
 }

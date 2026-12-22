@@ -16,9 +16,22 @@
 }
 
 .mr-container {
-  background-color: var(--mr-bg);
   padding: 24px;
   min-height: calc(100vh - 72px); /* Adjust based on navbar height */
+}
+
+/* Report pages sit inside CoreUI's <CContainer lg> (class="container-lg"),
+   which caps width at Bootstrap's ~1140-1320px breakpoints, leaving large
+   unused margins on wider screens. Let it use the full available width
+   instead (scoped via :has so every other page's layout is untouched) -
+   .mr-container's own padding below still keeps the content off the edge. */
+.container-lg:has(.mr-container) {
+  max-width: 100%;
+  width: 100%;
+  margin-left: 0;
+  margin-right: 0;
+  padding-left: 0;
+  padding-right: 0;
 }
 
 /* --- Page Header --- */
@@ -343,7 +356,7 @@
    Text wraps inside cells so the table never goes wider than the screen
    and no horizontal scrollbar appears. */
 .mr-table-wrapper--fit {
-  overflow-x: hidden;
+  overflow-x: auto; /* scrollbar only when content genuinely can't shrink further */
 }
 
 .mr-table--fit {

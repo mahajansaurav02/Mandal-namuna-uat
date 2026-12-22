@@ -228,8 +228,8 @@ const MandalNamuna5 = () => {
         </div>
 
         <div className="mr-card-body" style={{ padding: 0 }}>
-          <div className="mr-table-wrapper">
-            <table className="mr-table">
+          <div className="mr-table-wrapper mr-table-wrapper--fit">
+            <table className="mr-table mr-table--fit">
               <thead>
                 {/* Row 1 */}
                 <tr>
