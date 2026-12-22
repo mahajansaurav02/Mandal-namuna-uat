@@ -58,6 +58,38 @@ export const getRoleLevel = (roles = getUserRoles()) =>
   roles.reduce((max, r) => Math.max(max, LEVEL_BY_ROLE[r] || 0), 0) || ROLE_LEVEL.MANDAL
 
 /* ------------------------------------------------------------------ */
+/*  Marathi role labels, for display (e.g. My Account dropdown)        */
+/* ------------------------------------------------------------------ */
+export const ROLE_MARATHI_LABEL = {
+  [ROLE_MANDAL]: 'मंडळ अधिकारी',
+  [ROLE_SDO]: 'उपविभागीय अधिकारी',
+  [ROLE_DDE]: 'जिल्हा अधिकारी',
+  [ROLE_TAHSIL]: 'तहसीलदार',
+  [ROLE_SC]: 'जमाबंदी आयुक्त',
+  [ROLE_DDC]: 'विभागीय जिल्हाधिकारी',
+}
+
+/**
+ * Highest-level matching role's Marathi label; falls back to मंडळ अधिकारी.
+ * Picks the role string directly (not via a level -> role reverse lookup):
+ * ROLE_DDE and ROLE_DDC share the same level (4), so deriving the role back
+ * from the level alone would always resolve to whichever of the two comes
+ * first in LEVEL_BY_ROLE, mislabeling the other.
+ */
+export const getMarathiRoleName = (roles = getUserRoles()) => {
+  let bestRole = null
+  let bestLevel = -1
+  roles.forEach((r) => {
+    const lvl = LEVEL_BY_ROLE[r] || 0
+    if (lvl > bestLevel) {
+      bestLevel = lvl
+      bestRole = r
+    }
+  })
+  return ROLE_MARATHI_LABEL[bestRole] || ROLE_MARATHI_LABEL[ROLE_MANDAL]
+}
+
+/* ------------------------------------------------------------------ */
 /*  Role-wise leading location columns for report tables               */
 /* ------------------------------------------------------------------ */
 export const LOCATION_COLUMNS = [

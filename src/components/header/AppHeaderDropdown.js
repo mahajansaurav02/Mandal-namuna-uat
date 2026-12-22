@@ -7,14 +7,14 @@ import {
 } from '@coreui/react'
 import CIcon from '@coreui/icons-react'
 import { cilUser } from '@coreui/icons'
-import './AppHeaderDropdown.css' 
+import './AppHeaderDropdown.css'
 import Logout from '../logout'
+import { getMarathiRoleName } from '../../utils/roles'
 
 const AppHeaderDropdown = () => {
-  // Hardcoded for exact match with the image
-  const englishName = 'SAMADHAN BHASKAR GAIKWAD'
-  const marathiName = 'समाधान भास्कर गायकवाड'
-  const role = 'मंडळ अधिकारी'
+  const englishName = localStorage.getItem('fullName') || ''
+  const marathiName = localStorage.getItem('marathiName') || ''
+  const role = getMarathiRoleName()
 
   return (
     <CDropdown variant="nav-item" alignment="end">
@@ -24,7 +24,7 @@ const AppHeaderDropdown = () => {
           <CIcon icon={cilUser} size="sm" />
         </div>
         <div className="user-info d-none d-md-block">
-          <span className="user-name">{englishName.split(' ')[0]}</span>
+          <span className="user-name">{(englishName || '').split(' ')[0]}</span>
           {/* <span className="user-role">{role}</span> */}
         </div>
         <svg className="dropdown-caret ms-2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
@@ -51,6 +51,7 @@ const AppHeaderDropdown = () => {
           <div className="profile-text">
             <h5 className="english-name">{englishName}</h5>
             <h6 className="marathi-name">{marathiName}</h6>
+            <p className="profile-role">{role}</p>
             <p className="welcome-text">Welcome back 👋</p>
           </div>
         </div>

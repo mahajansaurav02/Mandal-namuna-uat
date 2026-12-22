@@ -69,6 +69,7 @@ const Login = () => {
     // ---- 1. localStorage ----
     localStorage.setItem('challanHeads', JSON.stringify(data?.challanHeads))
     localStorage.setItem('servarthId', data?.servarthId)
+    localStorage.setItem('fullName', data?.fullName || '')
     localStorage.setItem('districtCode', data?.districtCode)
     localStorage.setItem('districtName', data?.districtName)
     localStorage.setItem('talukaCode', data?.talukaCode)
@@ -92,6 +93,7 @@ const Login = () => {
       addHomepageDetails({
         ...homepageState,
         servarthId: data?.servarthId,
+        fullName: data?.fullName,
         districtCode: data?.districtCode,
         districtName: data?.districtName,
         talukaCode: data?.talukaCode,
