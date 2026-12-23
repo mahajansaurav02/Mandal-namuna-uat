@@ -89,43 +89,6 @@
   align-items: end;
 }
 
-.mr-form-group {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.mr-form-label {
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--mr-text-muted);
-}
-
-/* Custom Select/Input styling (Replaces MUI) */
-.mr-input {
-  width: 100%;
-  height: 42px;
-  padding: 0 12px;
-  border: 1px solid var(--mr-border);
-  border-radius: 8px;
-  background-color: #fff;
-  color: var(--mr-text-main);
-  font-size: 0.95rem;
-  transition: all 0.2s ease;
-}
-
-.mr-input:focus {
-  outline: none;
-  border-color: var(--mr-primary);
-  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.15);
-}
-
-.mr-input:disabled {
-  background-color: #f1f5f9;
-  color: var(--mr-text-muted);
-  cursor: not-allowed;
-}
-
 /* --- Action Buttons --- */
 .mr-btn-primary {
   height: 42px;
@@ -230,7 +193,7 @@
   .mr-info-banner { flex-direction: column; gap: 12px; }
 }
 
-.mr-table th, 
+.mr-table th,
 .mr-table td {
   white-space: nowrap; /* Prevents column text from breaking awkwardly on large tables */
   font-size: 0.85rem;  /* Slightly smaller font for large data tables */
@@ -243,90 +206,6 @@
   border-top: 1px solid var(--mr-border);
 }
 
-
-/* Add to bottom of ModernReport.css */
-
-/* --- Form Page Layout --- */
-.mr-form-container {
-  max-width: 1400px;
-  margin: 0 auto;
-}
-
-.mr-form-section {
-  background: var(--mr-card-bg);
-  border: 1px solid var(--mr-border);
-  border-radius: 12px;
-  padding: 24px;
-  box-shadow: var(--mr-shadow);
-  margin-bottom: 24px;
-}
-
-.mr-form-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr; /* 2 Columns */
-  gap: 20px;
-}
-
-.mr-form-grid-full {
-  grid-column: 1 / -1; /* Spans across both columns */
-}
-
-/* --- Action Buttons Group --- */
-.mr-form-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
-  margin-top: 24px;
-  padding-top: 24px;
-  border-top: 1px solid var(--mr-border);
-}
-
-/* --- Button Variants --- */
-.mr-btn-secondary {
-  height: 42px;
-  padding: 0 20px;
-  background: #f1f5f9;
-  color: var(--mr-text-main);
-  border: 1px solid var(--mr-border);
-  border-radius: 8px;
-  font-weight: 600;
-  font-size: 0.95rem;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.mr-btn-secondary:hover {
-  background: #e2e8f0;
-}
-
-.mr-btn-danger {
-  height: 42px;
-  padding: 0 20px;
-  background: #fef2f2;
-  color: #dc2626;
-  border: 1px solid #fecaca;
-  border-radius: 8px;
-  font-weight: 600;
-  font-size: 0.95rem;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.mr-btn-danger:hover {
-  background: #fee2e2;
-}
-
-@media (max-width: 768px) {
-  .mr-form-grid {
-    grid-template-columns: 1fr; /* 1 Column on mobile */
-  }
-  .mr-form-actions {
-    flex-direction: column-reverse; /* Stack buttons on mobile */
-  }
-  .mr-form-actions button {
-    width: 100%;
-  }
-}
 
 .mr-spinner {
   display: inline-block;
