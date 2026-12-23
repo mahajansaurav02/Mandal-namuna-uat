@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react'
 import { Toast } from 'src/views/ui/Toast'
 import ExcelDownloadButton from 'src/views/ui/ExcelDownloadButton'
-import '../../../layout/ModernReport.css'
+import './ModernReport.css'
 import RoleWiseLocationFilter from 'src/components/RoleWiseLocationFilter'
 import api from 'src/api/api'
 

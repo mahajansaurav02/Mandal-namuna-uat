@@ -6,7 +6,7 @@ import RoleWiseLocationFilter from 'src/components/RoleWiseLocationFilter'
 import { getRoleLevel, getLocationColumns, LOCATION_COLUMNS } from 'src/utils/roles'
 import URLS from 'src/URLS'
 import api from 'src/api/api'
-import '../../../layout/ModernReport.css'
+import './ModernReport.css'
 
 /* ------------------------------------------------------------------ */
 /*  Columns                                                            */

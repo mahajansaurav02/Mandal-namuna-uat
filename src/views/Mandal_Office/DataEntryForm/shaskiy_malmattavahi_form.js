@@ -2,7 +2,7 @@
 import React, { useState, useRef } from 'react'
 import { Toast } from 'primereact/toast'
 import '../../../scss/toast.scss'
-import '../../../layout/DataEntryForm.css'
+import './DataEntryForm.css'
 import api from 'src/api/api'
 
 const API_URL = 'http://115.124.110.193:8091/echawdi/api/mandalNamuna/save'
