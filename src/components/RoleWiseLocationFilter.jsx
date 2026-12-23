@@ -158,16 +158,94 @@ const uniqueOptions = (rows, codeKey, getLabel) => {
 const labelOf = (options, value) =>
   options.find((o) => String(o.value) === String(value))?.label || ''
 
-const normalizeMandals = (payload) => {
-  let arr = []
-  if (Array.isArray(payload)) arr = payload
-  else if (Array.isArray(payload?.data)) arr = payload.data
-  else if (Array.isArray(payload?.mandals)) arr = payload.mandals
-  else if (Array.isArray(payload?.data?.mandals)) arr = payload.data.mandals
-  else if (Array.isArray(payload?.data?.list)) arr = payload.data.list
-  else if (Array.isArray(payload?.result)) arr = payload.result
-  else if (Array.isArray(payload?.response)) arr = payload.response
+// Generic array extraction from various payload shapes
+const pickArray = (payload, extraKeys = []) => {
+  if (Array.isArray(payload)) return payload
+  if (!payload || typeof payload !== 'object') return []
+  const candidates = [
+    payload.data,
+    payload.list,
+    payload.result,
+    payload.response,
+    payload.districts,
+    payload.districtList,
+    payload.subDivisions,
+    payload.subDivisionList,
+    payload.subdivisions,
+    payload.talukas,
+    payload.talukaList,
+    payload.mandals,
+    payload.sajjas,
+    payload.sajjaList,
+    payload.data?.districts,
+    payload.data?.districtList,
+    payload.data?.subDivisions,
+    payload.data?.subDivisionList,
+    payload.data?.subdivisions,
+    payload.data?.talukas,
+    payload.data?.talukaList,
+    payload.data?.list,
+    payload.data?.mandals,
+    payload.data?.sajjas,
+    payload.data?.sajjaList,
+    ...extraKeys.map((k) => payload[k]),
+    ...extraKeys.map((k) => payload.data?.[k]),
+  ]
+  for (const c of candidates) {
+    if (Array.isArray(c)) return c
+  }
+  return []
+}
 
+// Generic option list builder for districts / subDivisions / talukas
+const buildCodeNameOptions = (rows, codeKeys, nameKeys) => {
+  const map = new Map()
+  rows.forEach((r) => {
+    let code = ''
+    for (const k of codeKeys) {
+      if (r?.[k] !== undefined && r?.[k] !== null && trimStr(r[k]) !== '') {
+        code = trimStr(r[k])
+        break
+      }
+    }
+    let name = ''
+    for (const k of nameKeys) {
+      if (r?.[k] !== undefined && r?.[k] !== null && trimStr(r[k]) !== '') {
+        name = trimStr(r[k])
+        break
+      }
+    }
+    if (code !== '' && !map.has(code)) {
+      map.set(code, name || code)
+    }
+  })
+  return sortByLabel(Array.from(map.entries()).map(([value, label]) => ({ value, label })))
+}
+
+const normalizeDistricts = (payload) =>
+  buildCodeNameOptions(
+    pickArray(payload, ['districts', 'districtList']),
+    ['districtCode', 'district_code', 'code', 'id'],
+    ['districtName', 'district_name', 'name'],
+  )
+
+// FIX: API returns subdivCode / subdivName (with trailing spaces) — support these keys
+const normalizeSubDivisions = (payload) =>
+  buildCodeNameOptions(
+    pickArray(payload, ['subDivisions', 'subDivisionList', 'subdivisions']),
+    ['subdivCode', 'subDivisionCode', 'subdivisionCode', 'sub_div_code', 'code', 'id'],
+    ['subdivName', 'subDivisionName', 'subdivisionName', 'sub_div_name', 'name'],
+  )
+
+const normalizeTalukas = (payload) =>
+  buildCodeNameOptions(
+    pickArray(payload, ['talukas', 'talukaList', 'talukaLst']),
+    ['talukaCode', 'taluka_code', 'taluka_code', 'code', 'id'],
+    ['talukaName', 'talukaname', 'taluka_name', 'name'],
+  )
+  
+const normalizeMandals = (payload) => {
+  const arr = pickArray(payload, ['mandals', 'mandalList', 'circleList', 'circles'])
   const map = new Map()
   arr.forEach((m) => {
     const code = trimStr(
@@ -185,17 +263,7 @@ const normalizeMandals = (payload) => {
 
 // Returns { sajjas: [{value,label}], villages: [{value,label,sajjaCode}] }
 const normalizeSajjaRows = (payload) => {
-  let arr = []
-  if (Array.isArray(payload)) arr = payload
-  else if (Array.isArray(payload?.data)) arr = payload.data
-  else if (Array.isArray(payload?.sajjas)) arr = payload.sajjas
-  else if (Array.isArray(payload?.data?.sajjas)) arr = payload.data.sajjas
-  else if (Array.isArray(payload?.data?.list)) arr = payload.data.list
-  else if (Array.isArray(payload?.result)) arr = payload.result
-  else if (Array.isArray(payload?.response)) arr = payload.response
-  else if (Array.isArray(payload?.sajjaList)) arr = payload.sajjaList
-  else if (Array.isArray(payload?.data?.sajjaList)) arr = payload.data.sajjaList
-
+  const arr = pickArray(payload, ['sajjas', 'sajjaList'])
   const sajjaMap = new Map()
   const villageMap = new Map()
 
@@ -310,7 +378,8 @@ const RoleWiseLocationFilter = ({
   const first = villageData[0] || {}
 
   const desg = loginData.desg || localStorage.getItem('desg') || ''
-  const isDDE = desg === 'DDE' || desg === 'DDC'
+  const isDDE = desg === 'DDE'
+  const isDDC = desg === 'DDC'
 
   const talukaLst = useMemo(() => {
     const ls = readTalukaLst()
@@ -324,10 +393,12 @@ const RoleWiseLocationFilter = ({
   const lsTalukaName = localStorage.getItem('talukaName') || ''
   const lsDivisionCode = localStorage.getItem('divisionCode') || loginData.divisionCode || ''
 
+  // DDC: division fixed (single division from login), district -> subDivision -> taluka
+  // DDE: district fixed (own district), taluka selectable from talukaLst.
   const divisionEnabled = level >= ROLE_LEVEL.SC
-  const districtEnabled = isDDE ? false : level >= ROLE_LEVEL.DDC
-  const subDivisionEnabled = level === ROLE_LEVEL.SDO
-  const talukaEnabled = isDDE ? true : level >= ROLE_LEVEL.TAHSIL
+  const districtEnabled = isDDC ? true : isDDE ? false : level >= ROLE_LEVEL.DDC
+  const subDivisionEnabled = level === ROLE_LEVEL.SDO || isDDC
+  const talukaEnabled = isDDC ? true : isDDE ? true : level >= ROLE_LEVEL.TAHSIL
   const circleEnabled = true
 
   const defaultDistrict = first.districtCode || lsDistrictCode
@@ -358,6 +429,14 @@ const RoleWiseLocationFilter = ({
   const [apiVillages, setApiVillages] = useState([])
   const [loadingSajjas, setLoadingSajjas] = useState(false)
 
+  // DDC flow lists
+  const [ddcDistricts, setDdcDistricts] = useState([])
+  const [loadingDistricts, setLoadingDistricts] = useState(false)
+  const [ddcSubDivisions, setDdcSubDivisions] = useState([])
+  const [loadingSubDivisions, setLoadingSubDivisions] = useState(false)
+  const [ddcTalukas, setDdcTalukas] = useState([])
+  const [loadingTalukas, setLoadingTalukas] = useState(false)
+
   const [extraDropdowns, setExtraDropdowns] = useState({ mandals: [], sajjas: [] })
   const [loadingDropDowns, setLoadingDropDowns] = useState(false)
 
@@ -384,7 +463,124 @@ const RoleWiseLocationFilter = ({
     return hdrs
   }
 
-  /* ---------------- 1) Fetch getDropDownsVillage for encryHeaders ---------------- */
+  /* ---------------- DDC: 1) getDropDownsDistrict/{divisionCode} ---------------- */
+  useEffect(() => {
+    if (!isDDC) return
+    const divCode = trimStr(defaultDivision)
+    if (!divCode) {
+      setDdcDistricts([])
+      return
+    }
+
+    let cancelled = false
+    const controller = new AbortController()
+
+    const fetchDistricts = async () => {
+      setLoadingDistricts(true)
+      try {
+        const url = `${URLS.BaseURL1}/m_village/getDropDownsDistrict`
+        const res = await api.get(url, { headers: buildHeaders(), signal: controller.signal })
+        assertOk(res)
+        const json = await extractJson(res)
+        if (persistEncry(json)) setEncryVersion((v) => v + 1)
+        if (!cancelled) setDdcDistricts(normalizeDistricts(json))
+      } catch (err) {
+        if (err?.name !== 'AbortError' && err?.code !== 'ERR_CANCELED') {
+          console.error('Error fetching DDC districts:', err)
+          if (!cancelled) setDdcDistricts([])
+        }
+      } finally {
+        if (!cancelled) setLoadingDistricts(false)
+      }
+    }
+
+    fetchDistricts()
+    return () => {
+      cancelled = true
+      controller.abort()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isDDC, defaultDivision, loginData])
+
+  /* ---------------- DDC: 2) getSubDivisionsByDistrictCode/{districtCode} ---------------- */
+  useEffect(() => {
+    if (!isDDC) return
+    const distCode = trimStr(districtValue || defaultDistrict)
+    if (!distCode) {
+      setDdcSubDivisions([])
+      return
+    }
+
+    let cancelled = false
+    const controller = new AbortController()
+
+    const fetchSubDivisions = async () => {
+      setLoadingSubDivisions(true)
+      try {
+        const url = `${URLS.AuthURL}/getSubDivisionsByDistrictCode/${encodeURIComponent(distCode)}`
+        const res = await api.get(url, { headers: buildHeaders(), signal: controller.signal })
+        assertOk(res)
+        const json = await extractJson(res)
+        if (persistEncry(json)) setEncryVersion((v) => v + 1)
+        if (!cancelled) setDdcSubDivisions(normalizeSubDivisions(json))
+      } catch (err) {
+        if (err?.name !== 'AbortError' && err?.code !== 'ERR_CANCELED') {
+          console.error('Error fetching DDC sub-divisions:', err)
+          if (!cancelled) setDdcSubDivisions([])
+        }
+      } finally {
+        if (!cancelled) setLoadingSubDivisions(false)
+      }
+    }
+
+    fetchSubDivisions()
+    return () => {
+      cancelled = true
+      controller.abort()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isDDC, districtValue, defaultDistrict, loginData])
+
+  /* ---------------- DDC: 3) getTalukasBySubDivisionCode/{subDivisionCode} ---------------- */
+  useEffect(() => {
+    if (!isDDC) return
+    const subDivCode = trimStr(subDivisionValue)
+    if (!subDivCode) {
+      setDdcTalukas([])
+      return
+    }
+
+    let cancelled = false
+    const controller = new AbortController()
+
+    const fetchTalukas = async () => {
+      setLoadingTalukas(true)
+      try {
+        const url = `${URLS.AuthURL}/getTalukasBySubDivisionCode/${encodeURIComponent(subDivCode)}`
+        const res = await api.get(url, { headers: buildHeaders(), signal: controller.signal })
+        assertOk(res)
+        const json = await extractJson(res)
+        if (persistEncry(json)) setEncryVersion((v) => v + 1)
+        if (!cancelled) setDdcTalukas(normalizeTalukas(json))
+      } catch (err) {
+        if (err?.name !== 'AbortError' && err?.code !== 'ERR_CANCELED') {
+          console.error('Error fetching DDC talukas:', err)
+          if (!cancelled) setDdcTalukas([])
+        }
+      } finally {
+        if (!cancelled) setLoadingTalukas(false)
+      }
+    }
+
+    fetchTalukas()
+    return () => {
+      cancelled = true
+      controller.abort()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isDDC, subDivisionValue, loginData])
+
+  /* ---------------- 4) Fetch getDropDownsVillage for encryHeaders ---------------- */
   useEffect(() => {
     const distCode = districtValue || lsDistrictCode
     const talukaCodeValue = talukaValue
@@ -436,7 +632,7 @@ const RoleWiseLocationFilter = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [districtValue, talukaValue, lsDistrictCode, loginData])
 
-  /* ---------------- 2) Fetch mandals when taluka + headers ready ---------------- */
+  /* ---------------- 5) Fetch mandals when taluka + headers ready ---------------- */
   useEffect(() => {
     const code = trimStr(talukaValue)
     if (!code) {
@@ -482,7 +678,7 @@ const RoleWiseLocationFilter = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [talukaValue, loginData, encryVersion, headersLoaded])
 
-  /* ---------------- 3) Fetch sajjas + villages when circle selected ---------------- */
+  /* ---------------- 6) Fetch sajjas + villages when circle selected ---------------- */
   useEffect(() => {
     const code = trimStr(circleValue)
     if (!code) {
@@ -562,17 +758,24 @@ const RoleWiseLocationFilter = ({
     return opts
   }, [lsDivisionCode])
 
-  const subDivisionOptions = SUBDIVISION_OPTIONS
+  const subDivisionOptions = useMemo(() => {
+    if (isDDC && ddcSubDivisions.length) return ddcSubDivisions
+    return SUBDIVISION_OPTIONS
+  }, [isDDC, ddcSubDivisions])
 
   const districtOptions = useMemo(() => {
+    if (isDDC && ddcDistricts.length) return ddcDistricts
+
     const opts = uniqueOptions(villageData, 'districtCode', (v) => v.districtName || v.districtCode)
     if (lsDistrictCode && !opts.some((o) => String(o.value) === String(lsDistrictCode))) {
       opts.push({ value: String(lsDistrictCode), label: lsDistrictName || String(lsDistrictCode) })
     }
     return opts
-  }, [villageData, lsDistrictCode, lsDistrictName])
+  }, [isDDC, ddcDistricts, villageData, lsDistrictCode, lsDistrictName])
 
   const talukaOptions = useMemo(() => {
+    if (isDDC) return ddcTalukas
+
     if (isDDE && talukaLst.length) {
       const map = new Map()
       talukaLst.forEach((t) => {
@@ -592,7 +795,7 @@ const RoleWiseLocationFilter = ({
       opts.push({ value: String(lsTalukaCode), label: lsTalukaName || String(lsTalukaCode) })
     }
     return opts
-  }, [isDDE, talukaLst, byDistrict, lsTalukaCode, lsTalukaName])
+  }, [isDDC, ddcTalukas, isDDE, talukaLst, byDistrict, lsTalukaCode, lsTalukaName])
 
   const circleOptions = useMemo(() => {
     if (mandals.length) return mandals
@@ -703,6 +906,7 @@ const RoleWiseLocationFilter = ({
     talukaValue,
     divisionOptions,
     districtOptions,
+    subDivisionOptions,
     talukaOptions,
     circleOptions,
     sajjaOptions,
@@ -770,7 +974,7 @@ const RoleWiseLocationFilter = ({
           value={districtValue}
           options={districtOptions}
           onChange={handleDistrictChange}
-          disabled={!districtEnabled}
+          disabled={!districtEnabled || (isDDC && loadingDistricts)}
         />
         {subDivisionEnabled && (
           <FilterSelect
@@ -779,6 +983,7 @@ const RoleWiseLocationFilter = ({
             value={subDivisionValue}
             options={subDivisionOptions}
             onChange={handleSubDivisionChange}
+            disabled={isDDC && loadingSubDivisions}
           />
         )}
         <FilterSelect
@@ -787,7 +992,7 @@ const RoleWiseLocationFilter = ({
           value={talukaValue}
           options={talukaOptions}
           onChange={handleTalukaChange}
-          disabled={!talukaEnabled}
+          disabled={!talukaEnabled || (isDDC && loadingTalukas)}
         />
         <FilterSelect
           label="मंडळ"
