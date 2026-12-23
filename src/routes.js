@@ -32,9 +32,6 @@ const MIS = React.lazy(() =>
   import('./views/Mandal_Office/Mis-echawadi/misPage'),
 )
 
-// Taluka officer
-const TalukaForm1 = React.lazy(() => import('./views/Taluka_Office/Taluka-form-1'))
-
 const routes = [
   { path: '/', exact: true, name: 'Home' },
   { path: '/dashboard', name: 'Dashboard', element: Dashboard },
@@ -61,9 +58,6 @@ const routes = [
   { path: '/Mandal_Office/shaskiymalmattavahiform', name: 'Circular Form', element: ShaskiyMalmattavahiForm },
   { path: '/Mandal_Office/mis', name: 'MIS', element: MIS },
 
-
-
-  { path: '/Taluka_Office/Taluka-form-1', name: 'Circular Form', element: TalukaForm1 },
 ]
 
 export default routes

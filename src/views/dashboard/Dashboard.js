@@ -90,10 +90,7 @@ const Dashboard = () => {
   // Codes come from villageData (they are common across every object).
   // Names come from localStorage because the payload doesn't contain them.
 
-  const districtName = useMemo(
-    () => localStorage.getItem('districtName') || '',
-    []
-  )
+  const districtName = useMemo(() => localStorage.getItem('districtName') || '', [])
 
   const talukaInfo = useMemo(() => {
     const first = villageData[0]
@@ -179,7 +176,7 @@ const Dashboard = () => {
     const token = localStorage.getItem('token')
     await api
       .get(
-        `${URLS.BaseURL}/restservice/getDashBoardKhataNoDetails?cCode=${activeCCode}&talukaCode=${activeTalukaCode}`
+        `${URLS.BaseURL}/restservice/getDashBoardKhataNoDetails?cCode=${activeCCode}&talukaCode=${activeTalukaCode}`,
       )
       .then((res) => {
         try {
@@ -200,7 +197,7 @@ const Dashboard = () => {
     await axios
       .get(
         `${URLS.BaseURL}/restservice/getVillageTarget?cCode=${activeCCode}&revenueYear=${activeRevenueYear}`,
-        { headers: getHeaders(token) }
+        { headers: getHeaders(token) },
       )
       .then((res) => {
         try {
@@ -217,7 +214,7 @@ const Dashboard = () => {
     const token = localStorage.getItem('token')
     await api
       .get(
-        `${URLS.BaseURL}/restservice/getDashBoardTotalDemandDetails?cCode=${activeCCode}&revenueYear=${activeRevenueYear}`
+        `${URLS.BaseURL}/restservice/getDashBoardTotalDemandDetails?cCode=${activeCCode}&revenueYear=${activeRevenueYear}`,
       )
       .then((res) => {
         setTotalNetAmount(res.data.landRevenueDemandData[0].netAmount)
@@ -229,7 +226,7 @@ const Dashboard = () => {
         setSankirnMahsool(
           res.data.landRevenueDemandData[0].sankirnMahsool
             ? parseInt(res.data.landRevenueDemandData[0].sankirnMahsool)
-            : 0
+            : 0,
         )
         setJamabandi(res.data.jmp[0].jamabandi_p)
       })
@@ -316,7 +313,7 @@ const Dashboard = () => {
     <div className="co-dashboard">
       <div className="co-body">
         {/* ---------------- Filter bar ---------------- */}
-         <div className="dash-filter-bar">
+        <div className="dash-filter-bar">
           <h2 className="co-dashboard-headline">डॅशबोर्ड</h2>
           <div className="dash-filters-group">
             <FilterSelect
@@ -377,7 +374,7 @@ const Dashboard = () => {
               onChange={handleRevenueYearChange}
             />
           </div>
-        </div> 
+        </div>
 
         {/* ---------------- Row 1 ---------------- */}
         <div className="co-grid-3">
@@ -385,7 +382,11 @@ const Dashboard = () => {
             <div className="co-section-title">एकूण खातेदार संख्या</div>
             <div className="co-grid-2">
               <StatCard label="१ ऑगस्ट रोजी" count={data.khatedarAug} icon={<DescriptionIcon />} />
-              <StatCard label="आजची संख्या" count={data.khatedarToday} icon={<TrackChangesIcon />} />
+              <StatCard
+                label="आजची संख्या"
+                count={data.khatedarToday}
+                icon={<TrackChangesIcon />}
+              />
             </div>
           </div>
 

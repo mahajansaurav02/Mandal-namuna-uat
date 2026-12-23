@@ -13,7 +13,6 @@ import {
 } from '@coreui/icons'
 import CIcon from '@coreui/icons-react'
 
-
 const getRoles = () => {
   try {
     const raw = localStorage.getItem('roles')
@@ -57,13 +56,45 @@ export const getNav = () => {
       name: 'मंडळ अहवाल',
       icon: <CIcon icon={cilChart} customClassName="nav-icon" />,
       items: [
-        { name: <span style={{ fontSize: '13px' }}>कार्यरत ग्रा.म. अधिकारी माहिती अहवाल</span>, to: '/Mandal_Office/mandal-namuna-1', icon: <CIcon icon={cilDescription} customClassName="nav-icon" /> },
-        { name: <span style={{ fontSize: '13px' }}>शासकीय मालमत्ता नोंदवही</span>, to: '/Mandal_Office/mandal-namuna-2', icon: <CIcon icon={cilDescription} customClassName="nav-icon" /> },
-        { name: <span style={{ fontSize: '13px' }}>आवक जावक नोंदवही</span>, to: '/Mandal_Office/mandal-namuna-3', icon: <CIcon icon={cilDescription} customClassName="nav-icon" /> },
-        { name: <span style={{ fontSize: '13px' }}>साजानिहाय विवादग्रस्त फेरफारांची नोंदवही</span>, to: '/Mandal_Office/mandal-namuna-4', icon: <CIcon icon={cilDescription} customClassName="nav-icon" /> },
-        { name: <span style={{ fontSize: '13px' }}>इनाम व वतन जमिनीची नोंदवही</span>, to: '/Mandal_Office/mandal-namuna-5', icon: <CIcon icon={cilDescription} customClassName="nav-icon" /> },
-        { name: <span style={{ fontSize: '13px' }}>शासकीय जमिनीची नोंदवही</span>, to: '/Mandal_Office/mandal-namuna-6', icon: <CIcon icon={cilDescription} customClassName="nav-icon" /> },
-        { name: <span style={{ fontSize: '13px' }}>शासनाने निहित केलेल्या विविध जमिनीची नोंदवही (ब)</span>, to: '/Mandal_Office/mandal-namuna-6-b', icon: <CIcon icon={cilDescription} customClassName="nav-icon" /> },
+        {
+          name: <span style={{ fontSize: '13px' }}>कार्यरत ग्रा.म. अधिकारी माहिती अहवाल</span>,
+          to: '/Mandal_Office/mandal-namuna-1',
+          icon: <CIcon icon={cilDescription} customClassName="nav-icon" />,
+        },
+        {
+          name: <span style={{ fontSize: '13px' }}>शासकीय मालमत्ता नोंदवही</span>,
+          to: '/Mandal_Office/mandal-namuna-2',
+          icon: <CIcon icon={cilDescription} customClassName="nav-icon" />,
+        },
+        {
+          name: <span style={{ fontSize: '13px' }}>आवक जावक नोंदवही</span>,
+          to: '/Mandal_Office/mandal-namuna-3',
+          icon: <CIcon icon={cilDescription} customClassName="nav-icon" />,
+        },
+        {
+          name: <span style={{ fontSize: '13px' }}>साजानिहाय विवादग्रस्त फेरफारांची नोंदवही</span>,
+          to: '/Mandal_Office/mandal-namuna-4',
+          icon: <CIcon icon={cilDescription} customClassName="nav-icon" />,
+        },
+        {
+          name: <span style={{ fontSize: '13px' }}>इनाम व वतन जमिनीची नोंदवही</span>,
+          to: '/Mandal_Office/mandal-namuna-5',
+          icon: <CIcon icon={cilDescription} customClassName="nav-icon" />,
+        },
+        {
+          name: <span style={{ fontSize: '13px' }}>शासकीय जमिनीची नोंदवही</span>,
+          to: '/Mandal_Office/mandal-namuna-6',
+          icon: <CIcon icon={cilDescription} customClassName="nav-icon" />,
+        },
+        {
+          name: (
+            <span style={{ fontSize: '13px' }}>
+              शासनाने निहित केलेल्या विविध जमिनीची नोंदवही (ब)
+            </span>
+          ),
+          to: '/Mandal_Office/mandal-namuna-6-b',
+          icon: <CIcon icon={cilDescription} customClassName="nav-icon" />,
+        },
       ],
     },
     // 🔒 ONLY for ROLE_MANDAL_ADHIKARI
@@ -73,8 +104,16 @@ export const getNav = () => {
             name: 'Master Form',
             icon: <CIcon icon={cilApplicationsSettings} customClassName="nav-icon" />,
             items: [
-              { name: <span style={{ fontSize: '13px' }}>आवक जावक नोंदवाहि नमूना</span>, to: '/Mandal_Office/avakjavakform', icon: <CIcon icon={cilTransfer} customClassName="nav-icon" /> },
-              { name: <span style={{ fontSize: '13px' }}>शासकीय मालमत्ता वही नमूना</span>, to: '/Mandal_Office/shaskiymalmattavahiform', icon: <CIcon icon={cilLibraryBuilding} customClassName="nav-icon" /> },
+              {
+                name: <span style={{ fontSize: '13px' }}>आवक जावक नोंदवाहि नमूना</span>,
+                to: '/Mandal_Office/avakjavakform',
+                icon: <CIcon icon={cilTransfer} customClassName="nav-icon" />,
+              },
+              {
+                name: <span style={{ fontSize: '13px' }}>शासकीय मालमत्ता वही नमूना</span>,
+                to: '/Mandal_Office/shaskiymalmattavahiform',
+                icon: <CIcon icon={cilLibraryBuilding} customClassName="nav-icon" />,
+              },
             ],
           },
         ]
@@ -84,7 +123,6 @@ export const getNav = () => {
 
 // ✅ Default export: a Proxy that forwards array operations (`.map`, `.filter`,
 //    `for..of`, `length`, indexing) to a FRESH getNav() call every time.
-//    Zero changes needed in AppHeader / AppSidebar / any `.map` consumer.
 const navProxy = new Proxy([], {
   get(_target, prop) {
     const nav = getNav()
