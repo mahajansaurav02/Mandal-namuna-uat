@@ -20,8 +20,8 @@
   flex-direction: row;
   flex-wrap: wrap;
   align-items: stretch;
-  gap: 14px;
-  row-gap: 16px;
+  gap: 10px;
+  row-gap: 12px;
   width: 100%;
   scrollbar-width: thin;
 }
@@ -34,12 +34,14 @@
   border-radius: 3px;
 }
 
-/* Each filter shares the row equally, wrapping to a new row in groups
-   once there's no longer room for a readable ~190px-wide field. */
+/* Each filter shares the row equally. Sized so all 7 filters + the action
+   button fit on one row at typical desktop/laptop widths (~1280px+): the
+   .mr-container they sit in spans the full viewport (see ModernReport.css),
+   leaving ~1180-1200px of content width for 8 items + 7 gaps at this size. */
 .co-filter {
-  flex: 1 1 190px;
-  min-width: 190px;
-  max-width: 280px;
+  flex: 1 1 140px;
+  min-width: 130px;
+  max-width: 190px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -125,13 +127,47 @@
   color: #1d2939;
 }
 
-/* Responsive: on very small screens allow horizontal scroll */
+/* Responsive tiers, from large desktop down to mobile. The base rule above
+   already fits all 7 filters + action button on one row at ~1280px+; these
+   tiers keep the row proportionally tighter on smaller laptops, then switch
+   to a tidy multi-column wrap on tablet/mobile. flex-wrap handles the actual
+   reflow, so these just retune min-width/gap per tier. */
+
+/* Smaller laptops: keep one row, pack slightly tighter. */
+@media (max-width: 1279px) and (min-width: 992px) {
+  .co-filters-group {
+    gap: 8px;
+    row-gap: 10px;
+  }
+  .co-filter {
+    flex-basis: 120px;
+    min-width: 110px;
+    max-width: 160px;
+  }
+}
+
+/* Tablets: let filters wrap into an organized multi-column grouping. */
+@media (max-width: 991px) and (min-width: 641px) {
+  .co-filter {
+    flex: 1 1 150px;
+    min-width: 150px;
+    max-width: 220px;
+  }
+}
+
+/* Mobile: two-per-row, no horizontal overflow. */
 @media (max-width: 640px) {
   .co-filter-bar {
     padding: 12px;
   }
+  .co-filters-group {
+    gap: 10px;
+    row-gap: 10px;
+  }
   .co-filter {
-    min-width: 140px;
+    flex: 1 1 calc(50% - 5px);
+    min-width: 120px;
+    max-width: none;
   }
   .co-filter-select {
     height: 38px;

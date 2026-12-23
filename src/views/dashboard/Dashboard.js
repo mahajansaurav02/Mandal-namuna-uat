@@ -45,13 +45,13 @@ const StatCard = ({ label, count, icon, topHeader }) => (
 )
 
 const FilterSelect = ({ label, name, value, options, onChange, disabled = false }) => (
-  <div className="co-filter">
-    <label className="co-filter-label" htmlFor={`co-${name}`}>
+  <div className="dash-filter">
+    <label className="dash-filter-label" htmlFor={`co-${name}`}>
       {label}
     </label>
     <select
       id={`co-${name}`}
-      className="co-filter-select"
+      className="dash-filter-select"
       name={name}
       value={value}
       onChange={onChange}
@@ -316,9 +316,9 @@ const Dashboard = () => {
     <div className="co-dashboard">
       <div className="co-body">
         {/* ---------------- Filter bar ---------------- */}
-         <div className="co-filter-bar">
+         <div className="dash-filter-bar">
           <h2 className="co-dashboard-headline">डॅशबोर्ड</h2>
-          <div className="co-filters-group">
+          <div className="dash-filters-group">
             <FilterSelect
               label="विभाग"
               name="district"
