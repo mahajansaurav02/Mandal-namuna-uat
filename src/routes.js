@@ -39,14 +39,7 @@ const CompareDocumentsTrial = React.lazy(() =>
   import('./views/ocr-trial/compare-documents/compare-documents'),
 )
 
-//Circular officer
-const CircularForm1 = React.lazy(() => import('./views/Mandal_Office/Reports/circular-form-1'))
-const CircularForm2 = React.lazy(() => import('./views/Mandal_Office/Reports/circular-form-2'))
-const CircularForm3 = React.lazy(() => import('./views/Mandal_Office/Reports/circular-form-3'))
-const CircularForm5 = React.lazy(() => import('./views/Mandal_Office/Reports/circular-form-5'))
-const CircularForm8 = React.lazy(() => import('./views/Mandal_Office/Reports/circular-form-8'))
-const CircularForm9 = React.lazy(() => import('./views/Mandal_Office/Reports/circular-form-9'))
-const CircularForm10 = React.lazy(() => import('./views/Mandal_Office/Reports/circular-form-10'))
+
 const MandalNamuna1= React.lazy(() => import('./views/Mandal_Office/Reports/mandal-namuna-1'))
 const MandalNamuna2= React.lazy(() => import('./views/Mandal_Office/Reports/mandal-namuna-2'))
 const MandalNamuna3= React.lazy(() => import('./views/Mandal_Office/Reports/mandal-namuna-3'))
@@ -114,13 +107,7 @@ const routes = [
     name: 'compare-documents',
     element: CompareDocumentsTrial,
   },
-  { path: '/Mandal_Office/circular-form-1', name: 'Circular Form', element: CircularForm1 },
-  { path: '/Mandal_Office/circular-form-2', name: 'Circular Form', element: CircularForm2 },
-  { path: '/Mandal_Office/circular-form-3', name: 'Circular Form', element: CircularForm3 },
-  { path: '/Mandal_Office/circular-form-5', name: 'Circular Form', element: CircularForm5 },
-  { path: '/Mandal_Office/circular-form-8', name: 'Circular Form', element: CircularForm8 },
-  { path: '/Mandal_Office/circular-form-9', name: 'Circular Form', element: CircularForm9 },
-  { path: '/Mandal_Office/circular-form-10', name: 'Circular Form', element: CircularForm10 },
+ 
   { path: '/Mandal_Office/mandal-namuna-1', name: 'Circular Form', element: MandalNamuna1 },
   { path: '/Mandal_Office/mandal-namuna-2', name: 'Circular Form', element: MandalNamuna2 },
   { path: '/Mandal_Office/mandal-namuna-3', name: 'Circular Form', element: MandalNamuna3 },
