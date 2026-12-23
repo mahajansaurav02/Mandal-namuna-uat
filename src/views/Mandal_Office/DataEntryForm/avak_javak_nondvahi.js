@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react'
 import { Toast } from 'primereact/toast'
 import '../../../scss/toast.scss'
-import '../../../layout/ModernReport.css'
+import '../../../layout/DataEntryForm.css'
 import api from 'src/api/api'
 // ─── Adjust this import path to your actual auth/user context ───
 // import { useAuth } from '../../../context/AuthContext'
@@ -156,25 +156,25 @@ const AvakJavakForm = () => {
   }
 
   return (
-    <div className="mr-container">
+    <div className="df-container">
       <Toast ref={toast} position="top-center" />
 
-      <div className="mr-form-container">
-        <div className="mr-page-header">
-          <h1 className="mr-page-title">आवक जावक नोंदवही (Data Entry)</h1>
+      <div className="df-form-container">
+        <div className="df-page-header">
+          <h1 className="df-page-title">आवक जावक नोंदवही (Data Entry)</h1>
         </div>
 
-        <div className="mr-form-section">
+        <div className="df-form-section">
           <form onSubmit={handleSave} noValidate>
-            <div className="mr-form-grid">
+            <div className="df-form-grid">
               {/* Row 1 */}
-              <div className="mr-form-group">
-                <label className="mr-form-label">
-                  पत्रव्यवहार कोणाकडुन मिळाला <span className="mr-required">*</span>
+              <div className="df-form-group">
+                <label className="df-form-label">
+                  पत्रव्यवहार कोणाकडुन मिळाला <span className="df-required">*</span>
                 </label>
                 <input
                   type="text"
-                  className="mr-input"
+                  className="df-input"
                   name="inwardName"
                   placeholder="नाव प्रविष्ट करा"
                   value={allFormVal.inwardName}
@@ -183,13 +183,13 @@ const AvakJavakForm = () => {
                 />
               </div>
 
-              <div className="mr-form-group">
-                <label className="mr-form-label">
-                  पत्रव्यवहाराचा क्रमांक <span className="mr-required">*</span>
+              <div className="df-form-group">
+                <label className="df-form-label">
+                  पत्रव्यवहाराचा क्रमांक <span className="df-required">*</span>
                 </label>
                 <input
                   type="text"
-                  className="mr-input"
+                  className="df-input"
                   name="letterSeqNo"
                   placeholder="क्रमांक प्रविष्ट करा"
                   value={allFormVal.letterSeqNo}
@@ -199,13 +199,13 @@ const AvakJavakForm = () => {
               </div>
 
               {/* Row 2 */}
-              <div className="mr-form-group">
-                <label className="mr-form-label">
-                  पत्रव्यवहाराचा दिनांक <span className="mr-required">*</span>
+              <div className="df-form-group">
+                <label className="df-form-label">
+                  पत्रव्यवहाराचा दिनांक <span className="df-required">*</span>
                 </label>
                 <input
                   type="date"
-                  className="mr-input"
+                  className="df-input"
                   name="letterSeqDate"
                   value={allFormVal.letterSeqDate}
                   onChange={handleChange}
@@ -213,13 +213,13 @@ const AvakJavakForm = () => {
                 />
               </div>
 
-              <div className="mr-form-group">
-                <label className="mr-form-label">
+              <div className="df-form-group">
+                <label className="df-form-label">
                   पत्रव्यवहार कोणाकडे निर्गमित केला
                 </label>
                 <input
                   type="text"
-                  className="mr-input"
+                  className="df-input"
                   name="outwardName"
                   placeholder="नाव प्रविष्ट करा"
                   value={allFormVal.outwardName}
@@ -229,14 +229,14 @@ const AvakJavakForm = () => {
               </div>
 
               {/* Row 3 - Full Width */}
-              <div className="mr-form-group mr-form-grid-full">
-                <label className="mr-form-label">
+              <div className="df-form-group df-form-grid-full">
+                <label className="df-form-label">
                   थोडक्यात विषय व करावयाची कार्यवाही{' '}
-                  <span className="mr-required">*</span>
+                  <span className="df-required">*</span>
                 </label>
                 <input
                   type="text"
-                  className="mr-input"
+                  className="df-input"
                   name="actionTaken"
                   placeholder="विषय व कार्यवाही प्रविष्ट करा"
                   value={allFormVal.actionTaken}
@@ -246,11 +246,11 @@ const AvakJavakForm = () => {
               </div>
 
               {/* Row 4 */}
-              <div className="mr-form-group">
-                <label className="mr-form-label">निर्गमित केल्याचा दिनांक</label>
+              <div className="df-form-group">
+                <label className="df-form-label">निर्गमित केल्याचा दिनांक</label>
                 <input
                   type="date"
-                  className="mr-input"
+                  className="df-input"
                   name="issueDate"
                   value={allFormVal.issueDate}
                   onChange={handleChange}
@@ -258,14 +258,14 @@ const AvakJavakForm = () => {
                 />
               </div>
 
-              <div className="mr-form-group">
-                <label className="mr-form-label">
+              <div className="df-form-group">
+                <label className="df-form-label">
                   अ, ब, क, ड सूचीत अभिलिखित केल्याचा क्रमांक
                 </label>
                 <input
                   type="number"
                   min="0"
-                  className="mr-input"
+                  className="df-input"
                   name="recordedNo"
                   placeholder="अभिलिखित क्रमांक"
                   value={allFormVal.recordedNo}
@@ -275,11 +275,11 @@ const AvakJavakForm = () => {
               </div>
 
               {/* Row 5 - Full Width */}
-              <div className="mr-form-group mr-form-grid-full">
-                <label className="mr-form-label">शेरा</label>
+              <div className="df-form-group df-form-grid-full">
+                <label className="df-form-label">शेरा</label>
                 <input
                   type="text"
-                  className="mr-input"
+                  className="df-input"
                   name="remark"
                   placeholder="शेरा प्रविष्ट करा"
                   value={allFormVal.remark}
@@ -290,10 +290,10 @@ const AvakJavakForm = () => {
             </div>
 
             {/* Actions */}
-            <div className="mr-form-actions">
+            <div className="df-form-actions">
               <button
                 type="button"
-                className="mr-btn-danger"
+                className="df-btn-danger"
                 onClick={handlerReset}
                 disabled={saving}
               >
@@ -301,7 +301,7 @@ const AvakJavakForm = () => {
               </button>
               <button
                 type="button"
-                className="mr-btn-secondary"
+                className="df-btn-secondary"
                 onClick={handlerReset}
                 disabled={saving}
               >
@@ -309,7 +309,7 @@ const AvakJavakForm = () => {
               </button>
               <button
                 type="submit"
-                className="mr-btn-primary"
+                className="df-btn-primary"
                 disabled={saving}
               >
                 {saving ? 'Saving…' : 'Save Record'}

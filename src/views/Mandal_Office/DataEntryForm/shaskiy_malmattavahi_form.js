@@ -2,7 +2,7 @@
 import React, { useState, useRef } from 'react'
 import { Toast } from 'primereact/toast'
 import '../../../scss/toast.scss'
-import '../../../layout/ModernReport.css'
+import '../../../layout/DataEntryForm.css'
 import api from 'src/api/api'
 
 const API_URL = 'http://115.124.110.193:8091/echawdi/api/mandalNamuna/save'
@@ -189,25 +189,25 @@ const SEVARTH_ID = localStorage.getItem('servarthId') || null// default for test
   }
 
   return (
-    <div className="mr-container">
+    <div className="df-container">
       <Toast ref={toast} position="top-center" />
 
-      <div className="mr-form-container">
-        <div className="mr-page-header">
-          <h1 className="mr-page-title">शासकीय मालमत्ता वही नमूना (Data Entry)</h1>
+      <div className="df-form-container">
+        <div className="df-page-header">
+          <h1 className="df-page-title">शासकीय मालमत्ता वही नमूना (Data Entry)</h1>
         </div>
 
-        <div className="mr-form-section">
+        <div className="df-form-section">
           <form onSubmit={handleSave} noValidate>
-            <div className="mr-form-grid">
+            <div className="df-form-grid">
               {/* Row 1: Item Description (Full Width) */}
-              <div className="mr-form-group mr-form-grid-full">
-                <label className="mr-form-label">
-                  वस्तुचे वर्णन <span className="mr-required">*</span>
+              <div className="df-form-group df-form-grid-full">
+                <label className="df-form-label">
+                  वस्तुचे वर्णन <span className="df-required">*</span>
                 </label>
                 <input
                   type="text"
-                  className="mr-input"
+                  className="df-input"
                   name="itemDesc"
                   placeholder="वस्तुचे वर्णन प्रविष्ट करा"
                   value={allFormVal.itemDesc}
@@ -217,12 +217,12 @@ const SEVARTH_ID = localStorage.getItem('servarthId') || null// default for test
               </div>
 
               {/* Row 2: Quantity & Purchase Date */}
-              <div className="mr-form-group">
-                <label className="mr-form-label">संख्या किंवा परिमाण</label>
+              <div className="df-form-group">
+                <label className="df-form-label">संख्या किंवा परिमाण</label>
                 <input
                   type="number"
                   min="0"
-                  className="mr-input"
+                  className="df-input"
                   name="itemQty"
                   placeholder="संख्या किंवा परिमाण"
                   value={allFormVal.itemQty}
@@ -231,11 +231,11 @@ const SEVARTH_ID = localStorage.getItem('servarthId') || null// default for test
                 />
               </div>
 
-              <div className="mr-form-group">
-                <label className="mr-form-label">खरेदीची दिनांक</label>
+              <div className="df-form-group">
+                <label className="df-form-label">खरेदीची दिनांक</label>
                 <input
                   type="date"
-                  className="mr-input"
+                  className="df-input"
                   name="purchaseDate"
                   value={allFormVal.purchaseDate}
                   onChange={handleChange}
@@ -244,11 +244,11 @@ const SEVARTH_ID = localStorage.getItem('servarthId') || null// default for test
               </div>
 
               {/* Row 3: Certificate & Written Off Amount */}
-              <div className="mr-form-group">
-                <label className="mr-form-label">प्राधिकारपत्र किंवा प्रमाणक</label>
+              <div className="df-form-group">
+                <label className="df-form-label">प्राधिकारपत्र किंवा प्रमाणक</label>
                 <input
                   type="text"
-                  className="mr-input"
+                  className="df-input"
                   name="autho_certificate"
                   placeholder="प्राधिकारपत्र किंवा प्रमाणक"
                   value={allFormVal.autho_certificate}
@@ -257,13 +257,13 @@ const SEVARTH_ID = localStorage.getItem('servarthId') || null// default for test
                 />
               </div>
 
-              <div className="mr-form-group">
-                <label className="mr-form-label">निर्लेखित केलेली रक्कम</label>
+              <div className="df-form-group">
+                <label className="df-form-label">निर्लेखित केलेली रक्कम</label>
                 <input
                   type="number"
                   step="0.01"
                   min="0"
-                  className="mr-input"
+                  className="df-input"
                   name="AmountWritt"
                   placeholder="निर्लेखित केलेली रक्कम"
                   value={allFormVal.AmountWritt}
@@ -273,13 +273,13 @@ const SEVARTH_ID = localStorage.getItem('servarthId') || null// default for test
               </div>
 
               {/* Row 4: Treasury Date & Recovered Amount */}
-              <div className="mr-form-group">
-                <label className="mr-form-label">
+              <div className="df-form-group">
+                <label className="df-form-label">
                   कोषागारात भरणा केल्याची दिनांक
                 </label>
                 <input
                   type="date"
-                  className="mr-input"
+                  className="df-input"
                   name="treasuryPaymentDate"
                   value={allFormVal.treasuryPaymentDate}
                   onChange={handleChange}
@@ -287,13 +287,13 @@ const SEVARTH_ID = localStorage.getItem('servarthId') || null// default for test
                 />
               </div>
 
-              <div className="mr-form-group">
-                <label className="mr-form-label">वसुल केलेली रक्कम</label>
+              <div className="df-form-group">
+                <label className="df-form-label">वसुल केलेली रक्कम</label>
                 <input
                   type="number"
                   step="0.01"
                   min="0"
-                  className="mr-input"
+                  className="df-input"
                   name="recoverdamt"
                   placeholder="वसुल केलेली रक्कम"
                   value={allFormVal.recoverdamt}
@@ -303,11 +303,11 @@ const SEVARTH_ID = localStorage.getItem('servarthId') || null// default for test
               </div>
 
               {/* Row 5: Balance Qty, Balance Value & Remark */}
-              <div className="mr-form-group">
-                <label className="mr-form-label">शिल्लक संग्रह संख्या</label>
+              <div className="df-form-group">
+                <label className="df-form-label">शिल्लक संग्रह संख्या</label>
                 <input
                   type="text"
-                  className="mr-input"
+                  className="df-input"
                   name="balancedQty"
                   placeholder="शिल्लक संग्रह संख्या"
                   value={allFormVal.balancedQty}
@@ -316,13 +316,13 @@ const SEVARTH_ID = localStorage.getItem('servarthId') || null// default for test
                 />
               </div>
 
-              <div className="mr-form-group">
-                <label className="mr-form-label">शिल्लक संग्रह मूल्य</label>
+              <div className="df-form-group">
+                <label className="df-form-label">शिल्लक संग्रह मूल्य</label>
                 <input
                   type="number"
                   step="0.01"
                   min="0"
-                  className="mr-input"
+                  className="df-input"
                   name="balanceValue"
                   placeholder="शिल्लक संग्रह मूल्य"
                   value={allFormVal.balanceValue}
@@ -331,11 +331,11 @@ const SEVARTH_ID = localStorage.getItem('servarthId') || null// default for test
                 />
               </div>
 
-              <div className="mr-form-group mr-form-grid-full">
-                <label className="mr-form-label">शेरा</label>
+              <div className="df-form-group df-form-grid-full">
+                <label className="df-form-label">शेरा</label>
                 <input
                   type="text"
-                  className="mr-input"
+                  className="df-input"
                   name="remark"
                   placeholder="शेरा प्रविष्ट करा"
                   value={allFormVal.remark}
@@ -346,10 +346,10 @@ const SEVARTH_ID = localStorage.getItem('servarthId') || null// default for test
             </div>
 
             {/* Actions */}
-            <div className="mr-form-actions">
+            <div className="df-form-actions">
               <button
                 type="button"
-                className="mr-btn-danger"
+                className="df-btn-danger"
                 onClick={handlerReset}
                 disabled={saving}
               >
@@ -357,7 +357,7 @@ const SEVARTH_ID = localStorage.getItem('servarthId') || null// default for test
               </button>
               <button
                 type="button"
-                className="mr-btn-secondary"
+                className="df-btn-secondary"
                 onClick={handlerReset}
                 disabled={saving}
               >
@@ -365,7 +365,7 @@ const SEVARTH_ID = localStorage.getItem('servarthId') || null// default for test
               </button>
               <button
                 type="submit"
-                className="mr-btn-primary"
+                className="df-btn-primary"
                 disabled={saving}
               >
                 {saving ? 'Saving…' : 'Save Record'}

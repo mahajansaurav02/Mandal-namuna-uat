@@ -15,6 +15,20 @@
   color: var(--co-text);
 }
 
+/* Dashboard sits inside CoreUI's <CContainer lg> (class="container-lg"),
+   same as every other route, which caps width at Bootstrap's ~1140-1320px
+   breakpoints. Reports already opts out of this (see ModernReport.css's
+   .container-lg:has(.mr-container) rule); mirror it here so Dashboard uses
+   the full available width the same way. */
+.container-lg:has(.co-dashboard) {
+  max-width: 100%;
+  width: 100%;
+  margin-left: 0;
+  margin-right: 0;
+  padding-left: 0;
+  padding-right: 0;
+}
+
 .co-body {
   padding: 24px;
   display: flex;
@@ -572,6 +586,25 @@
 
   .dash-filters-group {
     grid-template-columns: repeat(2, 1fr);
+  }
+
+  /* Intermediate tablet/small-laptop tier: step down one notch before the
+     768px tier takes these all the way to a single column, instead of
+     jumping straight from "full desktop" to "mobile". */
+  .co-grid-3 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .co-pie-row {
+    grid-template-columns: 1fr;
+  }
+
+  .co-amount-row {
+    grid-template-columns: 1fr;
+  }
+
+  .co-operator {
+    margin: 0 auto;
   }
 }
 

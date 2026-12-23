@@ -1,0 +1,212 @@
+/* =========================================
+   DATA ENTRY FORM DESIGN SYSTEM
+   Used by: shaskiy_malmattavahi_form.js, avak_javak_nondvahi.js
+   Kept as its own file (separate from ModernReport.css, which
+   belongs to the Reports section) so neither stylesheet has to
+   change in lockstep with, or collide with, the other.
+   ========================================= */
+
+:root {
+  --df-primary: #7c3aed;
+  --df-primary-hover: #6d28d9;
+  --df-card-bg: #ffffff;
+  --df-text-main: #1e293b;
+  --df-text-muted: #64748b;
+  --df-border: #e2e8f0;
+  --df-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+}
+
+.df-container {
+  padding: 24px;
+  min-height: calc(100vh - 72px);
+}
+
+/* Form pages sit inside CoreUI's <CContainer lg> (class="container-lg"),
+   which caps width at Bootstrap's ~1140-1320px breakpoints. Let them use
+   the full available width instead, same as Reports/Dashboard already do
+   (scoped via :has so every other page's layout is untouched) -
+   .df-container's own padding above still keeps the content off the edge. */
+.container-lg:has(.df-container) {
+  max-width: 100%;
+  width: 100%;
+  margin-left: 0;
+  margin-right: 0;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.df-page-header {
+  margin-bottom: 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.df-page-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--df-text-main);
+  margin: 0;
+}
+
+.df-form-container {
+  width: 100%;
+}
+
+.df-form-section {
+  background: var(--df-card-bg);
+  border: 1px solid var(--df-border);
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: var(--df-shadow);
+  margin-bottom: 24px;
+}
+
+.df-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr; /* 2 Columns */
+  gap: 20px;
+}
+
+.df-form-grid-full {
+  grid-column: 1 / -1; /* Spans across both columns */
+}
+
+.df-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.df-form-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--df-text-muted);
+}
+
+.df-input {
+  width: 100%;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--df-border);
+  border-radius: 8px;
+  background-color: #fff;
+  color: var(--df-text-main);
+  font-size: 0.95rem;
+  transition: all 0.2s ease;
+}
+
+.df-input:focus {
+  outline: none;
+  border-color: var(--df-primary);
+  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.15);
+}
+
+.df-input:disabled {
+  background-color: #f1f5f9;
+  color: var(--df-text-muted);
+  cursor: not-allowed;
+}
+
+/* --- Action Buttons Group --- */
+.df-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 24px;
+  padding-top: 24px;
+  border-top: 1px solid var(--df-border);
+}
+
+/* --- Button Variants --- */
+.df-btn-primary {
+  height: 42px;
+  padding: 0 20px;
+  background: var(--df-primary);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.df-btn-primary:hover {
+  background: var(--df-primary-hover);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(124, 58, 237, 0.3);
+}
+
+.df-btn-secondary {
+  height: 42px;
+  padding: 0 20px;
+  background: #f1f5f9;
+  color: var(--df-text-main);
+  border: 1px solid var(--df-border);
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.df-btn-secondary:hover {
+  background: #e2e8f0;
+}
+
+.df-btn-danger {
+  height: 42px;
+  padding: 0 20px;
+  background: #fef2f2;
+  color: #dc2626;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.df-btn-danger:hover {
+  background: #fee2e2;
+}
+
+/* ---------- Responsive ---------- */
+
+/* Tablet tier: .df-form-grid stays 2 columns (it's a fluid 1fr 1fr grid,
+   so it can't overflow) but tightens up a step before the 768px tier
+   takes it down to 1 column. */
+@media (max-width: 991px) and (min-width: 769px) {
+  .df-form-section {
+    padding: 20px;
+  }
+  .df-form-grid {
+    gap: 16px;
+  }
+}
+
+@media (max-width: 768px) {
+  .df-container {
+    padding: 16px;
+  }
+  .df-form-section {
+    padding: 16px;
+  }
+  .df-form-grid {
+    grid-template-columns: 1fr; /* 1 Column on mobile */
+    gap: 14px;
+  }
+  .df-form-actions {
+    flex-direction: column-reverse; /* Stack buttons on mobile */
+  }
+  .df-form-actions button {
+    width: 100%;
+  }
+}
