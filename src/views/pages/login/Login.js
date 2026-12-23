@@ -87,7 +87,11 @@ const Login = () => {
     localStorage.setItem('roles', data?.roles)
     localStorage.setItem('niranks', data?.niranks)
     localStorage.setItem('villageData', JSON.stringify(data?.villages))
-    localStorage.setItem('divisionCode', data?.challanHeads[0]?.divisionCode || '')
+    if(data?.challanHeads && data?.challanHeads.length > 0){
+      localStorage.setItem('divisionCode', data?.challanHeads[0]?.divisionCode || '')
+    }else if(data?.divisionLst && data?.divisionLst.length > 0){
+      localStorage.setItem('divisionCode', data?.divisionLst[0]?.divisionCode || '')
+    }
 
     // ---- 2. Redux ----
     dispatch(
