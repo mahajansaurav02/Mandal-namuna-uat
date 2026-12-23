@@ -76,8 +76,8 @@ const MandalNamuna5 = () => {
   const [reportData, setReportData] = useState([])
   const [loading, setLoading] = useState(false)
   const [fetched, setFetched] = useState(false)
-  const latestVillage = useRef('')
-
+      const latestVillage = useRef('')
+    const sajjaList=localStorage.getItem('sajjaList')?JSON.parse(localStorage.getItem('sajjaList')):[]
   /* ---------------- Role-wise columns ---------------- */
   const roleLevel = useMemo(() => getRoleLevel(), [])
   const visibleLocCols = useMemo(() => getLocationColumns(roleLevel), [roleLevel])
@@ -100,12 +100,21 @@ const MandalNamuna5 = () => {
     const requestedVillage = selection.village
     setLoading(true)
     try {
-      const districtCode = selection.districtCode || localStorage.getItem('districtCode') || ''
-      const talukaCode = selection.talukaCode || localStorage.getItem('talukaCode') || ''
-      const url = `${URLS.BaseURL}/form3/getForm3Report?districtCode=${districtCode}&talukaCode=${talukaCode}&cCode=${requestedVillage}`
+const ccodePayload = sajjaList
+      .map((row) => String(row?.ccode ?? row?.cCode ?? '').trim())
+      .filter((c) => c !== '')
+      .map((c) => ({ ccode: c }))
 
-      const res = await api.get(url)
-      // Ignore the response if the user switched village meanwhile
+    if (ccodePayload.length === 0) {
+      return
+    }
+      const url = `${URLS.BaseURL}/form3/getForm3SummaryReport`
+
+  const res = await api.post(url, ccodePayload, {
+    headers: { 'Content-Type': 'application/json' },
+  })
+
+// Ignore the response if the user switched village meanwhile
       if (latestVillage.current !== requestedVillage) return
 
       // Every location column (विभाग … गाव) gets the value selected in the dropdowns

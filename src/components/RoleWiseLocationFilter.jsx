@@ -701,7 +701,8 @@ const RoleWiseLocationFilter = ({
         })
         assertOk(res)
         const json = await extractJson(res)
-
+        localStorage.setItem('sajjaList', JSON.stringify(json))
+console.log(json,"sazaListttttttt")
         if (persistEncry(json)) {
           setEncryVersion((v) => v + 1)
         }
@@ -710,6 +711,7 @@ const RoleWiseLocationFilter = ({
           const { sajjas: sOpts, villages: vOpts } = normalizeSajjaRows(json)
           setSajjas(sOpts)
           setApiVillages(vOpts)
+
         }
       } catch (err) {
         if (err?.name !== 'AbortError' && err?.code !== 'ERR_CANCELED') {
