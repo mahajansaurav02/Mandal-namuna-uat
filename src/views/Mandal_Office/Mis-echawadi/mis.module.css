@@ -1,0 +1,727 @@
+.Arrow {
+    position: relative;
+    width: 120px;
+    height: 70px;
+    background: skyblue;
+}
+
+.Arrow::after {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 0;
+    height: 0;
+    border-top: 35px solid transparent;
+    border-bottom: 35px solid transparent;
+    border-left: 35px solid #f3f5f9;
+    content: '';
+}
+
+.Arrow::before {
+    position: absolute;
+    right: -35px;
+    bottom: 0;
+    width: 0;
+    height: 0;
+    border-top: 35px solid transparent;
+    border-bottom: 35px solid transparent;
+    border-left: 35px solid skyblue;
+    content: '';
+}
+
+.Footercard {
+    background-image: linear-gradient(#f3f5f9, #dde0e6);
+}
+
+.download-table-xls-button {
+    border: 0px solid;
+    border-radius: 7px;
+    background-color: #bfbfbf82;
+    cursor: pointer;
+}
+
+
+.go-to-mis-button {
+  background: linear-gradient(135deg, #ffffff 0%, #e6f0ff 100%);
+  color: #0050b3;
+  border-color: #91caff;
+  border-radius: 5px;
+  font-weight: 700; /* Stronger font weight */
+  font-size: 16px;
+  padding: 6px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px; /* adds spacing between icon and text */
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  transition: all 0.3s ease;
+  font-family: 'Segoe UI', 'Roboto', sans-serif;
+}
+
+/* Hover effect */
+.go-to-mis-button:hover {
+  background: linear-gradient(135deg, #e6f0ff 0%, #cce0ff 100%);
+  color: #003a8c;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+
+
+/* Add to the bottom of mis.module.css */
+
+.table-data-text {
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  margin: 0 !important;
+  line-height: 1.2 !important;
+  white-space: normal !important;
+}
+
+.table-data-link {
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  color: #002884 !important;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.compact-card-content {
+  padding: 8px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 100% !important;
+  min-height: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* =====================================================================
+   MIS page — redesigned around the project colour #7c3aed
+   Everything below is scoped to .misPage, so no other screen changes.
+   ===================================================================== */
+
+/* CoreUI wraps every route in <CContainer lg>. Opt the MIS page out so the
+   table uses the full width at any zoom level. */
+:global(.container-lg):has(.misPage) {
+  max-width: 100%;
+  width: 100%;
+  margin-left: 0;
+  margin-right: 0;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.misPage {
+  /* palette: change --mis-primary to re-theme the whole page */
+  --mis-primary: #7c3aed;
+  --mis-primary-dark: #5b21b6;
+  --mis-primary-deep: #2e1065;
+  --mis-tint-1: #f7f5ff;
+  --mis-tint-2: #ede9fe;
+  --mis-tint-3: #ddd6fe;
+  --mis-ink: #1f1a3d;
+  --mis-ink-soft: #5f5a7a;
+  --mis-line: #e8e4f6;
+  --mis-surface: #ffffff;
+
+  /* used by the table cells in the JSX */
+  --mis-head-bg: var(--mis-primary);
+  --mis-head-fg: #ffffff;
+  --mis-row-division: var(--mis-surface);
+  --mis-row-district: #ebe5fe;
+  --mis-row-taluka: #f6f3ff;
+  /* an opened (selected) division / district is one shade stronger */
+  --mis-row-division-open: #d3c7fc;
+  --mis-row-district-open: #dfd6fd;
+
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  padding: clamp(12px, 1.8vw, 28px);
+  overflow-x: hidden;
+  color: var(--mis-ink);
+}
+
+/* ---------- top bar: title, date, year ---------- */
+.misTopBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin: 4px 0 18px;
+}
+
+.misHeading {
+  min-width: 0;
+}
+
+.misTitle {
+  margin: 0;
+  font-size: clamp(20px, 1.2vw + 12px, 28px);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--mis-ink);
+}
+
+.misDate {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--mis-tint-2);
+  color: var(--mis-primary-dark);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.misDate b {
+  font-weight: 700;
+}
+
+.misYearSelect {
+  width: 180px;
+  min-width: 140px;
+  max-width: 100%;
+}
+
+.misYearSelect :global(.MuiOutlinedInput-root) {
+  height: 44px;
+  border-radius: 12px;
+  background: var(--mis-surface);
+  color: var(--mis-ink);
+  font-weight: 600;
+}
+
+.misYearSelect :global(.MuiOutlinedInput-notchedOutline) {
+  border-color: var(--mis-tint-3);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.misYearSelect :global(.MuiOutlinedInput-root:hover) :global(.MuiOutlinedInput-notchedOutline) {
+  border-color: var(--mis-primary);
+}
+
+.misYearSelect :global(.MuiOutlinedInput-root.Mui-focused) :global(.MuiOutlinedInput-notchedOutline) {
+  border-color: var(--mis-primary);
+  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.18);
+}
+
+.misYearSelect :global(.MuiInputLabel-root) {
+  color: var(--mis-ink-soft);
+}
+
+.misYearSelect :global(.MuiInputLabel-root.Mui-focused) {
+  color: var(--mis-primary);
+}
+
+.misYearSelect :global(.MuiSelect-select) {
+  display: flex;
+  align-items: center;
+  padding: 0 36px 0 14px !important;
+  height: 44px !important;
+  box-sizing: border-box;
+}
+
+.misYearSelect :global(.MuiSelect-icon) {
+  right: 8px;
+  top: calc(50% - 12px);
+  color: var(--mis-primary);
+}
+
+@media (max-width: 600px) {
+  .misYearSelect {
+    width: 100%;
+    flex: 1 1 140px;
+  }
+}
+
+/* ---------- tabs (antd) as a segmented control ---------- */
+.misPage :global(.ant-tabs-nav) {
+  margin: 0 0 16px !important;
+}
+
+.misPage :global(.ant-tabs-nav)::before {
+  border-bottom: 0 !important;
+}
+
+.misPage :global(.ant-tabs-nav-list) {
+  gap: 4px;
+  padding: 5px;
+  border: 1px solid var(--mis-line);
+  border-radius: 14px;
+  background: var(--mis-surface);
+  box-shadow: 0 1px 2px rgba(46, 16, 101, 0.05);
+}
+
+.misPage :global(.ant-tabs-nav) :global(.ant-tabs-tab) {
+  margin: 0 !important;
+  padding: 9px 18px !important;
+  border: 0 !important;
+  border-radius: 10px !important;
+  background: transparent !important;
+  transition: background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.misPage :global(.ant-tabs-nav) :global(.ant-tabs-tab) :global(.ant-tabs-tab-btn) {
+  color: var(--mis-ink-soft) !important;
+  font-size: clamp(13px, 0.5vw + 9px, 16px);
+  font-weight: 600;
+  text-shadow: none !important;
+}
+
+.misPage :global(.ant-tabs-nav) :global(.ant-tabs-tab:hover) {
+  background: var(--mis-tint-1) !important;
+}
+
+.misPage :global(.ant-tabs-nav) :global(.ant-tabs-tab:hover) :global(.ant-tabs-tab-btn) {
+  color: var(--mis-primary-dark) !important;
+}
+
+.misPage :global(.ant-tabs-nav) :global(.ant-tabs-tab.ant-tabs-tab-active) {
+  background: var(--mis-primary) !important;
+  box-shadow: 0 6px 14px -6px rgba(124, 58, 237, 0.7);
+}
+
+.misPage :global(.ant-tabs-nav) :global(.ant-tabs-tab.ant-tabs-tab-active) :global(.ant-tabs-tab-btn) {
+  color: #ffffff !important;
+}
+
+.misPage :global(.ant-tabs-nav) :global(.ant-tabs-tab-btn:focus-visible) {
+  outline: 2px solid var(--mis-primary);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+.misPage :global(.ant-tabs-ink-bar) {
+  display: none !important;
+}
+
+/* ---------- wrapper around the download button + table ---------- */
+.misPage .Footercard {
+  background: transparent;
+  background-image: none;
+  box-shadow: none;
+  border-radius: 0;
+  color: inherit;
+}
+
+/* download buttons */
+.misPage :global(.ant-btn-primary),
+.misPage :global(.download-table-xls-button) {
+  height: auto;
+  padding: 7px 16px;
+  border: 1px solid var(--mis-tint-3) !important;
+  border-radius: 10px !important;
+  background: var(--mis-surface) !important;
+  color: var(--mis-primary-dark) !important;
+  font-weight: 600;
+  line-height: 1.4;
+  box-shadow: 0 1px 2px rgba(46, 16, 101, 0.06) !important;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.misPage :global(.ant-btn-primary:hover),
+.misPage :global(.download-table-xls-button:hover) {
+  border-color: var(--mis-primary) !important;
+  background: var(--mis-primary) !important;
+  color: #ffffff !important;
+}
+
+.misPage .Footercard > :global(.ant-btn),
+.misPage .Footercard > :global(.download-table-xls-button) {
+  margin: 0 0 12px;
+}
+
+/* small download button that appears next to an opened division / district */
+.misPage .misScroll :global(.ant-btn-primary),
+.misPage .misScroll :global(.download-table-xls-button) {
+  /* the button carries inline padding / margin-bottom, so !important is needed */
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 28px !important;
+  min-width: 28px;
+  height: 28px !important;
+  padding: 0 !important;
+  margin: 0 0 0 8px !important;
+  border-radius: 8px !important;
+  font-size: 14px;
+  line-height: 1;
+  vertical-align: middle;
+}
+
+.misPage .misScroll :global(.download-table-xls-button) :global(.anticon) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.misPage .misScroll :global(.download-table-xls-button) svg {
+  display: block;
+}
+
+/* ---------- the table ---------- */
+/*
+  The table is built from 24-column MUI grid rows. Every row keeps the same
+  minimum width (header + data rows share it) so columns stay aligned, never
+  wrap, and scroll sideways inside the card instead of breaking the page.
+*/
+.misPage .misScroll {
+  --mis-cell-font: clamp(13px, 0.85vw, 16px);
+  --mis-head-font: clamp(12px, 0.8vw, 14.5px);
+  --mis-subhead-font: clamp(10.5px, 0.68vw, 12px);
+
+  height: auto;
+  max-height: min(820px, 80vh);
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  border: 1px solid var(--mis-line);
+  border-radius: 16px;
+  background: var(--mis-surface);
+  background-image: none;
+  box-shadow: 0 1px 2px rgba(46, 16, 101, 0.05), 0 12px 32px -18px rgba(46, 16, 101, 0.28);
+  scrollbar-width: thin;
+  scrollbar-color: var(--mis-tint-3) transparent;
+}
+
+.misScroll :global(.MuiGrid-container) {
+  flex-wrap: nowrap !important;
+  width: 100% !important;
+  min-width: 1200px;
+  margin: 0 !important;
+  padding: 0 !important;
+  box-sizing: border-box;
+}
+
+/* grouped header cells hold a grid of their own; it must fit its parent */
+.misScroll :global(.MuiGrid-item) :global(.MuiGrid-container) {
+  min-width: 0;
+}
+
+.misScroll :global(.MuiGrid-container) > :global(.MuiGrid-item) {
+  box-sizing: border-box;
+  min-width: 0;
+  width: auto !important;
+  padding: 0 !important;
+}
+
+/* The `xl` column widths are applied at EVERY viewport width, so header and
+   data rows always line up. Columns also grow in proportion, so a table whose
+   columns add up to fewer than 24 still fills the card instead of leaving a
+   blank strip on the right. */
+.misScroll :global(.MuiGrid-container) > :global(.MuiGrid-grid-xl-1) {
+  flex: 1 1 4.166667%;
+  max-width: none;
+}
+
+.misScroll :global(.MuiGrid-container) > :global(.MuiGrid-grid-xl-2) {
+  flex: 2 1 8.333333%;
+  max-width: none;
+}
+
+.misScroll :global(.MuiGrid-container) > :global(.MuiGrid-grid-xl-3) {
+  flex: 3 1 12.5%;
+  max-width: none;
+}
+
+.misScroll :global(.MuiGrid-container) > :global(.MuiGrid-grid-xl-7) {
+  flex: 7 1 29.166667%;
+  max-width: none;
+}
+
+/* grouped header: its three sub-headings match the 2 / 3 / 2 data columns below */
+.misScroll :global(.MuiGrid-grid-xl-7) > :global(.MuiBox-root) > :global(.MuiCard-root) {
+  flex: 2 1 0 !important;
+  min-width: 0;
+}
+
+.misScroll :global(.MuiGrid-grid-xl-7) > :global(.MuiBox-root) > :global(.MuiCard-root):nth-child(2) {
+  flex: 3 1 0 !important;
+}
+
+/* cells are flat: no card look, only hairlines between them */
+.misScroll :global(.MuiCard-root) {
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+}
+
+.misScroll :global(.MuiCard-root) > :global(.MuiBox-root) {
+  box-sizing: border-box;
+}
+
+/* only data cells stretch to the row height (header cards keep their own) */
+.misScroll :global(.MuiGrid-container) > :global(.MuiGrid-item) > :global(.MuiCard-root):has(:global(.MuiCardContent-root)) {
+  height: 100%;
+}
+
+/* grouped header: the row of sub-headings sits flush under its title */
+.misScroll :global(.MuiGrid-item) > :global(.MuiBox-root) {
+  gap: 0 !important;
+}
+
+.misScroll :global(.MuiDivider-root) {
+  display: none;
+}
+
+/* ---- header ---- */
+.misScroll :global(.MuiTypography-root) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 6px 8px;
+  border-right: 1px solid rgba(255, 255, 255, 0.16);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+  font-family: inherit;
+  font-size: var(--mis-head-font) !important;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.misScroll :global(.MuiTypography-root)[style*='font-size: 12px'] {
+  font-size: var(--mis-subhead-font) !important;
+  font-weight: 700;
+}
+
+/* ---- data cells ---- */
+.misScroll :global(.MuiCard-root) > :global(.MuiBox-root):has(> :global(.MuiCardContent-root)) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100% !important;
+  min-height: 46px;
+  border-bottom: 1px solid var(--mis-line);
+  transition: background-color 0.12s ease;
+}
+
+.misScroll :global(.MuiCardContent-root) {
+  width: 100%;
+  padding: 8px 10px !important;
+  text-align: center;
+}
+
+.misScroll :global(.MuiCardContent-root:last-child) {
+  padding-bottom: 8px !important;
+}
+
+.misScroll :global(.MuiCardContent-root) center {
+  text-align: inherit;
+}
+
+.misScroll :global(.MuiCardContent-root) h3,
+.misScroll :global(.MuiCardContent-root) h4,
+.misScroll :global(.MuiCardContent-root) h5,
+.misScroll :global(.MuiCardContent-root) p,
+.misScroll :global(.MuiCardContent-root) a {
+  margin: 0;
+  color: var(--mis-ink);
+  font-family: inherit;
+  font-size: var(--mis-cell-font);
+  font-weight: 500;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+/* anything clickable (names and drill-down numbers) */
+.misScroll :global(.MuiCardContent-root) u {
+  color: var(--mis-primary-dark);
+  font-size: var(--mis-cell-font);
+  font-weight: 600;
+  line-height: 1.3;
+  text-decoration: none;
+  cursor: pointer;
+  border-radius: 4px;
+  transition: color 0.12s ease;
+}
+
+.misScroll :global(.MuiCardContent-root) u:hover {
+  color: var(--mis-primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* first column: names, left aligned, indented by level */
+.misScroll :global(.MuiGrid-container) > :global(.MuiGrid-item):first-child :global(.MuiCardContent-root) {
+  padding-left: 18px !important;
+  text-align: left;
+}
+
+.misScroll :global(.MuiGrid-container) > :global(.MuiGrid-item):first-child > :global(.MuiCard-root) > :global(.MuiBox-root) > :global(.MuiTypography-root) {
+  justify-content: flex-start;
+  padding-left: 18px;
+  text-align: left;
+}
+
+.misScroll :global(.MuiGrid-container) > :global(.MuiGrid-item):first-child :global(.mis-row-district) :global(.MuiCardContent-root) {
+  padding-left: 34px !important;
+}
+
+.misScroll :global(.MuiGrid-container) > :global(.MuiGrid-item):first-child :global(.mis-row-taluka) :global(.MuiCardContent-root) {
+  padding-left: 52px !important;
+}
+
+/* level accents */
+.misScroll :global(.mis-row-division) h3,
+.misScroll :global(.mis-row-division) u {
+  font-weight: 600;
+}
+
+.misScroll :global(.MuiGrid-container) > :global(.MuiGrid-item):first-child :global(.mis-row-district) {
+  box-shadow: inset 3px 0 0 var(--mis-tint-3);
+}
+
+.misScroll :global(.MuiGrid-container) > :global(.MuiGrid-item):first-child :global(.mis-row-taluka) {
+  box-shadow: inset 3px 0 0 var(--mis-tint-2);
+}
+
+.misScroll :global(.mis-row-taluka) :global(.MuiCardContent-root) h3,
+.misScroll :global(.mis-row-taluka) :global(.MuiCardContent-root) h4,
+.misScroll :global(.mis-row-taluka) :global(.MuiCardContent-root) u {
+  font-size: calc(var(--mis-cell-font) - 1px);
+}
+
+/* a row takes its level from its first cell, so every cell in it matches */
+.misScroll :global(.MuiGrid-container):has(> :global(.MuiGrid-item):first-child :global(.mis-row-district)) > :global(.MuiGrid-item) > :global(.MuiCard-root) > :global(.MuiBox-root) {
+  background-color: var(--mis-row-district);
+}
+
+.misScroll :global(.MuiGrid-container):has(> :global(.MuiGrid-item):first-child :global(.mis-row-district)) :global(.MuiCardContent-root) h3 {
+  font-weight: 500;
+}
+
+.misScroll :global(.MuiGrid-container):has(> :global(.MuiGrid-item):first-child :global(.mis-row-taluka)) > :global(.MuiGrid-item) > :global(.MuiCard-root) > :global(.MuiBox-root) {
+  background-color: var(--mis-row-taluka);
+}
+
+/* ---- opened (selected) division / district ----
+   The JSX adds `mis-open` to the name cell while a row is open (same state the
+   page already uses to show its download button / spinner), in every tab. */
+.misScroll :global(.MuiGrid-container):has(> :global(.MuiGrid-item):first-child :global(.mis-row-division.mis-open)) > :global(.MuiGrid-item) > :global(.MuiCard-root) > :global(.MuiBox-root) {
+  background-color: var(--mis-row-division-open);
+}
+
+.misScroll :global(.MuiGrid-container):has(> :global(.MuiGrid-item):first-child :global(.mis-row-district.mis-open)) > :global(.MuiGrid-item) > :global(.MuiCard-root) > :global(.MuiBox-root) {
+  background-color: var(--mis-row-district-open);
+}
+
+.misScroll :global(.MuiGrid-container):has(> :global(.MuiGrid-item):first-child :global(.mis-open)) :global(.MuiCardContent-root) h3,
+.misScroll :global(.MuiGrid-container):has(> :global(.MuiGrid-item):first-child :global(.mis-open)) :global(.MuiCardContent-root) h4,
+.misScroll :global(.MuiGrid-container):has(> :global(.MuiGrid-item):first-child :global(.mis-open)) :global(.MuiCardContent-root) u {
+  color: var(--mis-primary-deep);
+  font-weight: 700;
+}
+
+/* down arrow right after the opened name */
+.misScroll :global(.mis-open) :global(.MuiCardContent-root) u::after {
+  content: '';
+  display: inline-block;
+  width: 0.95em;
+  height: 0.95em;
+  margin-left: 6px;
+  vertical-align: -0.12em;
+  background-color: var(--mis-primary);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* total (एकूण) rows */
+.misScroll :global(.mis-total-row) > :global(.MuiGrid-item) > :global(.MuiCard-root) > :global(.MuiBox-root) {
+  border-top: 2px solid var(--mis-primary);
+  border-bottom-color: var(--mis-tint-3);
+  background-color: var(--mis-tint-2) !important;
+}
+
+.misScroll :global(.mis-total-row) :global(.MuiCardContent-root) h3,
+.misScroll :global(.mis-total-row) :global(.MuiCardContent-root) h4,
+.misScroll :global(.mis-total-row) :global(.MuiCardContent-root) u {
+  color: var(--mis-primary-deep);
+  font-weight: 700 !important;
+}
+
+/* row hover: a light purple wash over whatever shade the row has */
+.misScroll :global(.MuiGrid-container):hover > :global(.MuiGrid-item) > :global(.MuiCard-root) > :global(.MuiBox-root):has(> :global(.MuiCardContent-root)) {
+  background-image: linear-gradient(rgba(124, 58, 237, 0.09), rgba(124, 58, 237, 0.09));
+}
+
+/* loading spinner shown while a division / district opens */
+.misScroll :global(.anticon-loading) {
+  color: var(--mis-primary) !important;
+}
+
+/* ===== One row: tabs | date | year select | Download as XLS =====
+   The date, year select and the active tab's "Download as XLS" button live in
+   the antd tab bar's right-hand slot (tabBarExtraContent). On narrow screens
+   the row wraps instead of overflowing. */
+.misPage :global(.ant-tabs-nav) {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+
+.misPage :global(.ant-tabs-nav-wrap) {
+  max-width: 100%;
+}
+
+.misPage :global(.ant-tabs-extra-content) {
+  margin-left: auto;
+}
+
+.misTabExtra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px 14px;
+}
+
+.misTabExtra .misDate {
+  margin: 0;
+}
+
+.misTabExtra .misYearSelect {
+  width: 170px;
+  flex: 0 0 auto;
+}
+
+.misDownloadSlot {
+  display: inline-flex;
+  align-items: center;
+}
+
+.misDownloadSlot :global(.download-table-xls-button) {
+  height: 44px;
+  margin: 0 !important;
+  padding: 0 18px !important;
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .misTabExtra {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .misTabExtra .misYearSelect {
+    flex: 1 1 140px;
+    width: auto;
+  }
+}
