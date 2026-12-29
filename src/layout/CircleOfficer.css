@@ -36,96 +36,21 @@
   gap: 22px;
 }
 
-/* ---------- Filter bar ----------
-   Named dash-filter-* (not co-filter-*): RoleWiseLocationFilter's
-   VillageSelector.css used to define .co-filter-bar/.co-filters-group/etc
-   too, with conflicting values. Since both are global class names (not
-   scoped) and routes are lazy-loaded, whichever stylesheet loaded later in
-   the session won the conflicting rules for BOTH pages, making this filter
-   bar's layout depend on navigation history. Dashboard's filter bar is
-   page-local, so it gets its own prefix instead. */
-.dash-filter-bar {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  gap: 24px;
-  background: #fff;
-  border: 1px solid var(--co-border);
-  border-top: 4px solid var(--co-primary);
-  border-radius: 8px;
-  padding: 14px 20px;
-  /* CHANGED: Blue shadow to purple shadow */
-  box-shadow: 0 2px 6px rgba(124, 58, 237, 0.08);
+/* ---------- Header ----------
+   Dashboard's filter bar now reuses the shared RoleWiseLocationFilter
+   component (same one Reports pages use), so its markup/styling comes from
+   VillageSelector.css (.co-filter-bar/.co-filters-group/etc.) and
+   RoleWiseLocationFilter.css instead of page-local dash-filter-* rules. Only
+   the headline above it stays page-local. */
+.co-dashboard-header {
   animation: co-fade-down 0.5s ease backwards;
 }
 
 .co-dashboard-headline {
-  margin: 0;
+  margin: 0 0 12px;
   font-size: 1.25rem;
   font-weight: 700;
   color: var(--co-primary);
-  white-space: nowrap;
-  padding-right: 24px;
-  border-right: 2px solid var(--co-border);
-  display: flex;
-  align-items: center;
-  height: 100%;
-}
-
-.dash-filters-group {
-  display: grid;
-  /* Was commented out, so this rule never actually set a column count;
-     Dashboard's filter bar only looked like one row because it was
-     accidentally inheriting flex-wrap layout from VillageSelector.css's
-     colliding .co-filters-group. Set it explicitly now that it's decoupled. */
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 16px;
-  width: 100%;
-}
-
-.dash-filter {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.dash-filter-label {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--co-primary);
-}
-
-.dash-filter-select {
-  width: 100%;
-  height: 40px;
-  padding: 0 34px 0 12px;
-  border: 1px solid var(--co-border);
-  border-radius: 6px;
-  /* CHANGED: Light blue bg to light purple bg */
-  background-color: #faf5ff; 
-  /* CHANGED: SVG stroke color from %230a3d9c (blue) to %237c3aed (purple) */
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%237c3aed' stroke-width='2'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 12px center;
-  color: var(--co-text);
-  font-size: 15px;
-  cursor: pointer;
-  appearance: none;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
-}
-
-.dash-filter-select:hover {
-  /* CHANGED: Blue hover to purple hover */
-  border-color: #a78bfa;
-  background-color: #f3e8ff;
-}
-
-.dash-filter-select:focus {
-  outline: none;
-  border-color: var(--co-primary);
-  /* CHANGED: Blue focus ring to purple focus ring */
-  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.25);
-  background-color: #fff;
 }
 
 @keyframes co-fade-down {
@@ -569,25 +494,6 @@
 
 /* ---------- Responsive ---------- */
 @media (max-width: 1200px) {
-  .dash-filter-bar {
-    grid-template-columns: 1fr;
-    gap: 16px;
-  }
-
-  .co-dashboard-headline {
-    width: 100%;
-    text-align: center;
-    border-right: none;
-    border-bottom: 2px solid var(--co-border);
-    padding-right: 0;
-    padding-bottom: 10px;
-    justify-content: center;
-  }
-
-  .dash-filters-group {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
   /* Intermediate tablet/small-laptop tier: step down one notch before the
      768px tier takes these all the way to a single column, instead of
      jumping straight from "full desktop" to "mobile". */
@@ -628,10 +534,6 @@
 }
 
 @media (max-width: 768px) {
-  .dash-filters-group {
-    grid-template-columns: 1fr;
-  }
-
   .co-grid-3,
   .co-chart-row,
   .co-pie-row {

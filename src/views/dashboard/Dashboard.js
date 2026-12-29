@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react'
+import React, { useState, useEffect } from 'react'
 import axios from 'axios'
 import { CChart } from '@coreui/react-chartjs'
 import URLS from 'src/URLS'
@@ -12,6 +12,7 @@ import EmojiEventsIcon from '@mui/icons-material/EmojiEvents'
 
 import '../../layout/CircleOfficer.css'
 import api from 'src/api/api'
+import RoleWiseLocationFilter from 'src/components/RoleWiseLocationFilter'
 
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                            */
@@ -44,110 +45,18 @@ const StatCard = ({ label, count, icon, topHeader }) => (
   </div>
 )
 
-const FilterSelect = ({ label, name, value, options, onChange, disabled = false }) => (
-  <div className="dash-filter">
-    <label className="dash-filter-label" htmlFor={`co-${name}`}>
-      {label}
-    </label>
-    <select
-      id={`co-${name}`}
-      className="dash-filter-select"
-      name={name}
-      value={value}
-      onChange={onChange}
-      disabled={disabled}
-    >
-      <option value="">-- निवडा --</option>
-      {options?.map((opt) => (
-        <option key={opt.value} value={opt.value}>
-          {opt.label}
-        </option>
-      ))}
-    </select>
-  </div>
-)
-
 /* ------------------------------------------------------------------ */
 /*  Main component                                                     */
 /* ------------------------------------------------------------------ */
 const Dashboard = () => {
-  /* ---------------- 1. Village data from localStorage ---------------- */
-  const [villageData, setVillageData] = useState([])
+  /* ---------------- 1. Role-wise location filter selection ---------------- */
+  const [selection, setSelection] = useState({
+    village: '',
+    talukaCode: '',
+    revenueYear: '2026-27',
+  })
 
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem('villageData')
-      if (raw) {
-        const parsed = JSON.parse(raw)
-        if (Array.isArray(parsed)) setVillageData(parsed)
-      }
-    } catch (err) {
-      console.error('Error parsing villageData from localStorage:', err)
-    }
-  }, [])
-
-  /* ---------------- 2. Derived common info (district / taluka / circle) ---------------- */
-  // Codes come from villageData (they are common across every object).
-  // Names come from localStorage because the payload doesn't contain them.
-
-  const districtName = useMemo(() => localStorage.getItem('districtName') || '', [])
-
-  const talukaInfo = useMemo(() => {
-    const first = villageData[0]
-    if (!first) return { code: '', name: '' }
-    return {
-      code: first.talukaCode || '',
-      name: localStorage.getItem('talukaName') || '',
-    }
-  }, [villageData])
-
-  const circleInfo = useMemo(() => {
-    const first = villageData[0]
-    if (!first) return { code: '', name: '' }
-    return {
-      code: first.circleCode || '',
-      name: first.circleName || '',
-    }
-  }, [villageData])
-
-  /* ---------------- 3. Sajja options (unique from villageData) ---------------- */
-  const sajjaOptions = useMemo(() => {
-    const map = new Map()
-    villageData.forEach((v) => {
-      if (v.sajjaCode && v.sajjaName) {
-        map.set(v.sajjaCode, v.sajjaName)
-      }
-    })
-    return Array.from(map.entries())
-      .map(([value, label]) => ({ value, label }))
-      .sort((a, b) => a.label.localeCompare(b.label, 'mr'))
-  }, [villageData])
-
-  /* ---------------- 4. Selection state ---------------- */
-  const [selectedSajja, setSelectedSajja] = useState('')
-  const [selectedVillage, setSelectedVillage] = useState('')
-  const [selectedRevenueYear, setSelectedRevenueYear] = useState('2026-27')
-
-  /* ---------------- 5. Village options (filtered by sajja) ---------------- */
-  const villageOptions = useMemo(() => {
-    const filtered = selectedSajja
-      ? villageData.filter((v) => String(v.sajjaCode) === String(selectedSajja))
-      : villageData // no sajja selected → all villages
-
-    return filtered
-      .map((v) => ({ value: v.cCode, label: v.villageName }))
-      .sort((a, b) => a.label.localeCompare(b.label, 'mr'))
-  }, [villageData, selectedSajja])
-
-  // Auto-reset village if it no longer belongs to selected sajja
-  useEffect(() => {
-    if (selectedVillage) {
-      const stillValid = villageOptions.some((v) => v.value === selectedVillage)
-      if (!stillValid) setSelectedVillage('')
-    }
-  }, [selectedSajja, villageOptions, selectedVillage])
-
-  /* ---------------- 6. Dashboard data state ---------------- */
+  /* ---------------- 2. Dashboard data state ---------------- */
   const [totalLiveKhatedar, setTotalLiveKhatedar] = useState(0)
   const [totalSurveyNumber, setTotalSurveyNumber] = useState(0)
   const [totalKhatedar, setTotalKhatedar] = useState(0)
@@ -164,13 +73,13 @@ const Dashboard = () => {
   const [demandGenerated, setDemandGenerated] = useState(0)
   const [jamabandi, setJamabandi] = useState(0)
 
-  /* ---------------- 7. Active params ---------------- */
-  const activeCCode = selectedVillage || ''
+  /* ---------------- 3. Active params ---------------- */
+  const activeCCode = selection.village || ''
   const activeTalukaCode =
-    talukaInfo.code || JSON.parse(localStorage.getItem('talukaCode') || '"12"')
-  const activeRevenueYear = selectedRevenueYear
+    selection.talukaCode || JSON.parse(localStorage.getItem('talukaCode') || '"12"')
+  const activeRevenueYear = selection.revenueYear
 
-  /* ---------------- 8. API calls ---------------- */
+  /* ---------------- 4. API calls ---------------- */
   const TotalLiveKhatedar = async () => {
     if (!activeCCode) return
     const token = localStorage.getItem('token')
@@ -299,82 +208,15 @@ const Dashboard = () => {
     ],
   }
 
-  /* ---------------- 11. Handlers ---------------- */
-  const handleSajjaChange = (e) => {
-    setSelectedSajja(e.target.value)
-    setSelectedVillage('')
-  }
-
-  const handleVillageChange = (e) => setSelectedVillage(e.target.value)
-  const handleRevenueYearChange = (e) => setSelectedRevenueYear(e.target.value)
-
-  /* ---------------- 12. Render ---------------- */
+  /* ---------------- 11. Render ---------------- */
   return (
     <div className="co-dashboard">
       <div className="co-body">
         {/* ---------------- Filter bar ---------------- */}
-        <div className="dash-filter-bar">
+        <div className="co-dashboard-header">
           <h2 className="co-dashboard-headline">डॅशबोर्ड</h2>
-          <div className="dash-filters-group">
-            <FilterSelect
-              label="विभाग"
-              name="district"
-              value={districtName}
-              options={districtName ? [{ value: districtName, label: districtName }] : []}
-              disabled
-            />
-            <FilterSelect
-              label="जिल्हा"
-              name="district"
-              value={districtName}
-              options={districtName ? [{ value: districtName, label: districtName }] : []}
-              disabled
-            />
-
-            <FilterSelect
-              label="तालुका"
-              name="taluka"
-              value={talukaInfo.name}
-              options={talukaInfo.name ? [{ value: talukaInfo.name, label: talukaInfo.name }] : []}
-              disabled
-            />
-
-            <FilterSelect
-              label="मंडळ "
-              name="circle"
-              value={circleInfo.name}
-              options={circleInfo.name ? [{ value: circleInfo.name, label: circleInfo.name }] : []}
-              disabled
-            />
-
-            <FilterSelect
-              label="सजा"
-              name="sajja"
-              value={selectedSajja}
-              options={sajjaOptions}
-              onChange={handleSajjaChange}
-            />
-
-            <FilterSelect
-              label="गाव"
-              name="village"
-              value={selectedVillage}
-              options={villageOptions}
-              onChange={handleVillageChange}
-            />
-
-            <FilterSelect
-              label="महसूल वर्ष"
-              name="revenueYear"
-              value={selectedRevenueYear}
-              options={[
-                { value: '2026-27', label: '2026-27' },
-                { value: '2025-26', label: '2025-26' },
-              ]}
-              onChange={handleRevenueYearChange}
-            />
-          </div>
         </div>
+        <RoleWiseLocationFilter onChange={setSelection} initialRevenueYear="2026-27" />
 
         {/* ---------------- Row 1 ---------------- */}
         <div className="co-grid-3">
