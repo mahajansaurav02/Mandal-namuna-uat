@@ -134,9 +134,9 @@ const MandalNamuna5 = () => {
               console.log('fetchReport: ccodePayload', selection)
 
         const ccodePayload = (selection.villageCodes || [])
-          .map((ccode) => String(ccode).trim())
+          .map((village) => String(village.ccode || '').trim())
           .filter(Boolean)
-          .map((ccode) => ({ ccode: ccode }))
+          .map((ccode) => ({ ccode }))
 
         if (ccodePayload.length === 0) {
           warningToast('निवडलेल्या मंडळ किंवा सज्जासाठी गावे उपलब्ध नाहीत')

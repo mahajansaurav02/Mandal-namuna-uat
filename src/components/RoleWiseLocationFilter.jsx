@@ -262,7 +262,7 @@ const normalizeMandals = (payload) => {
 }
 
 // Returns { sajjas: [{value,label}], villages: [{value,label,sajjaCode}] }
-const normalizeSajjaRows = (payload) => {
+const normalizeSajjaRows = (payload, selectedCircleCode = '') => {
   const arr = pickArray(payload, ['sajjas', 'sajjaList'])
   const sajjaMap = new Map()
   const villageMap = new Map()
@@ -278,9 +278,18 @@ const normalizeSajjaRows = (payload) => {
     const vName = trimStr(s.villageName ?? s.village_name ?? s.name ?? '')
     if (vCode !== '' && !villageMap.has(vCode)) {
       villageMap.set(vCode, {
+        ...s,
         value: vCode,
         label: vName || vCode,
         sajjaCode: sCode,
+        sajjaName: sName || sCode,
+        circleCode: trimStr(
+          s.circleCode ??
+            s.circle_code ??
+            s.mandalCode ??
+            s.mandal_code ??
+            selectedCircleCode,
+        ),
       })
     }
   })
@@ -405,11 +414,14 @@ const RoleWiseLocationFilter = ({
   const defaultDistrict = first.districtCode || lsDistrictCode
   const defaultTaluka = first.talukaCode || lsTalukaCode
   const defaultCircle = first.circleCode || ''
+  const assignedDivision = Array.isArray(loginData.divisionLst) ? loginData.divisionLst[0] : null
+  const assignedDivisionCode = trimStr(assignedDivision?.divisionCode)
   const challanDivisionCode =
     Array.isArray(loginData.challanHeads) && loginData.challanHeads[0]?.divisionCode
       ? String(loginData.challanHeads[0].divisionCode)
       : ''
-  const defaultDivision = first.divisionCode || lsDivisionCode || challanDivisionCode
+  const defaultDivision =
+    assignedDivisionCode || first.divisionCode || lsDivisionCode || challanDivisionCode
   const defaultSubDivision = ''
 
   /* ---------------- Selected values ---------------- */
@@ -479,7 +491,7 @@ const RoleWiseLocationFilter = ({
     const fetchDistricts = async () => {
       setLoadingDistricts(true)
       try {
-        const url = `${URLS.BaseURL1}/m_village/getDropDownsDistrict`
+        const url = `${URLS.BaseURL}/dashboard/getDropDownsDistrict?divisionCode=${encodeURIComponent(divCode)}`
         const res = await api.get(url, { headers: buildHeaders(), signal: controller.signal })
         assertOk(res)
         const json = await extractJson(res)
@@ -709,7 +721,7 @@ console.log(json,"sazaListttttttt")
         }
 
         if (!cancelled) {
-          const { sajjas: sOpts, villages: vOpts } = normalizeSajjaRows(json)
+          const { sajjas: sOpts, villages: vOpts } = normalizeSajjaRows(json, code)
           setSajjas(sOpts)
           setApiVillages(vOpts)
 
@@ -752,6 +764,12 @@ console.log(json,"sazaListttttttt")
   /* ---------------- Options ---------------- */
   const divisionOptions = useMemo(() => {
     const opts = [...DIVISION_OPTIONS]
+    if (assignedDivisionCode && !opts.some((o) => String(o.value) === assignedDivisionCode)) {
+      opts.push({
+        value: assignedDivisionCode,
+        label: assignedDivision?.divisionName || assignedDivisionCode,
+      })
+    }
     if (lsDivisionCode && !opts.some((o) => String(o.value) === String(lsDivisionCode))) {
       opts.push({
         value: String(lsDivisionCode),
@@ -759,7 +777,7 @@ console.log(json,"sazaListttttttt")
       })
     }
     return opts
-  }, [lsDivisionCode])
+  }, [assignedDivisionCode, assignedDivision, lsDivisionCode])
 
   const subDivisionOptions = useMemo(() => {
     if ((isDDC || isSC) && ddcSubDivisions.length) return ddcSubDivisions
@@ -819,14 +837,19 @@ console.log(json,"sazaListttttttt")
       const filtered = selSajja
         ? apiVillages.filter((v) => trimStr(v.sajjaCode) === trimStr(selSajja))
         : apiVillages
-      return filtered.map((v) => ({ value: v.value, label: v.label }))
+      return filtered.map((v) => ({ ...v, value: v.value, label: v.label }))
     }
     return sortByLabel(
       byCircle
         .filter((v) => !selSajja || trimStr(v.sajjaCode) === trimStr(selSajja))
-        .map((v) => ({ value: v.cCode, label: v.villageName })),
+        .map((v) => ({
+          ...v,
+          value: v.cCode,
+          label: v.villageName,
+          circleCode: v.circleCode || circleValue,
+        })),
     )
-  }, [apiVillages, byCircle, selSajja])
+  }, [apiVillages, byCircle, selSajja, circleValue])
 
   /* ---------------- Preselect single-option dropdowns ---------------- */
   useEffect(() => {
@@ -868,14 +891,18 @@ console.log(json,"sazaListttttttt")
     const districtCode = districtValue || lsDistrictCode
     const talukaCode = villageObj?.talukaCode || talukaValue || defaultTaluka
     const circleCode = villageObj?.circleCode || circleValue || defaultCircle
-
+console.log(villageOptions,"sajjaObjsajjaObj")
     onChange?.({
       village: selVillage,
       villageName: villageObj?.villageName || labelOf(villageOptions, selVillage),
       villageCodes: villageOptions
         .filter((v) => !selVillage || String(v.value) === String(selVillage))
-        .map((v) => trimStr(v.value))
-        .filter(Boolean),
+        .map((v) => ({
+          ccode: trimStr(v.value),
+          circleCode: trimStr(v.circleCode || circleCode),
+          sajjaCode: trimStr(v.sajjaCode || selSajja),
+        }))
+        .filter((v) => v.ccode),
       sajja: selSajja,
       sajjaName: sajjaObj?.sajjaName || labelOf(sajjaOptions, selSajja),
       revenueYear: selYear,
