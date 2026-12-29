@@ -61,6 +61,7 @@ const MandalNamuna5 = () => {
   const [selection, setSelection] = useState({
     village: '',
     villageName: '',
+    villageCodes: [],
     sajja: '',
     sajjaName: '',
     revenueYear: '2026-27',
@@ -70,52 +71,85 @@ const MandalNamuna5 = () => {
     talukaName: '',
     circleCode: '',
     circleName: '',
+  
   })
 
   /* ---------------- Report data ---------------- */
   const [reportData, setReportData] = useState([])
   const [loading, setLoading] = useState(false)
   const [fetched, setFetched] = useState(false)
-      const latestVillage = useRef('')
-    const sajjaList=localStorage.getItem('sajjaList')?JSON.parse(localStorage.getItem('sajjaList')):[]
+  const latestLocation = useRef('')
   /* ---------------- Role-wise columns ---------------- */
   const roleLevel = useMemo(() => getRoleLevel(), [])
   const visibleLocCols = useMemo(() => getLocationColumns(roleLevel), [roleLevel])
   const totalColumns = 1 + visibleLocCols.length + FORM_COLUMNS.length
 
-  // Clear old rows whenever the village changes (data is loaded only on button click)
+  // Clear old rows whenever the selected location changes.
   useEffect(() => {
-    latestVillage.current = selection.village
+    latestLocation.current = JSON.stringify([
+      selection.districtCode,
+      selection.talukaCode,
+      selection.circleCode,
+      selection.sajja,
+      selection.village,
+    ])
     setReportData([])
     setFetched(false)
-  }, [selection.village])
+  }, [
+    selection.districtCode,
+    selection.talukaCode,
+    selection.circleCode,
+    selection.sajja,
+    selection.village,
+  ])
 
   /* ---------------- Fetch on "डेटा मिळवा" ---------------- */
   const fetchReport = async () => {
-    if (!selection.village) {
-      warningToast('कृपया गाव निवडा')
+    if (!selection.circleCode) {
+      warningToast('कृपया मंडळ निवडा')
       return
     }
 
-    const requestedVillage = selection.village
+    const requestedLocation = JSON.stringify([
+      selection.districtCode,
+      selection.talukaCode,
+      selection.circleCode,
+      selection.sajja,
+      selection.village,
+    ])
     setLoading(true)
     try {
-const ccodePayload = sajjaList
-      .map((row) => String(row?.ccode ?? row?.cCode ?? '').trim())
-      .filter((c) => c !== '')
-      .map((c) => ({ ccode: c }))
+      let res
+      if (selection.village) {
+        const districtCode = selection.districtCode || localStorage.getItem('districtCode') || ''
+        const talukaCode = selection.talukaCode || localStorage.getItem('talukaCode') || ''
+        const query = new URLSearchParams({
+          districtCode: String(districtCode),
+          talukaCode: String(talukaCode),
+          cCode: String(selection.village),
+        })
+        const url = `${URLS.BaseURL}/form3/getForm3Report?${query.toString()}`
+        res = await api.get(url)
+      } else {
+              console.log('fetchReport: ccodePayload', selection)
 
-    if (ccodePayload.length === 0) {
-      return
-    }
-      const url = `${URLS.BaseURL}/form3/getForm3SummaryReport`
+        const ccodePayload = (selection.villageCodes || [])
+          .map((ccode) => String(ccode).trim())
+          .filter(Boolean)
+          .map((ccode) => ({ ccode: ccode }))
 
-  const res = await api.post(url, ccodePayload, {
-    headers: { 'Content-Type': 'application/json' },
-  })
+        if (ccodePayload.length === 0) {
+          warningToast('निवडलेल्या मंडळ किंवा सज्जासाठी गावे उपलब्ध नाहीत')
+          return
+        }
+        const url = `${URLS.BaseURL}/form3/getForm3SummaryReport`
+        res = await api.post(url, ccodePayload, {
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
 
-// Ignore the response if the user switched village meanwhile
-      if (latestVillage.current !== requestedVillage) return
+      // Ignore results from a request for a location that has since changed.
+      if (latestLocation.current !== requestedLocation) return
 
       // Every location column (विभाग … गाव) gets the value selected in the dropdowns
       const locationFields = Object.fromEntries(
@@ -197,7 +231,11 @@ const ccodePayload = sajjaList
         roleLevel={roleLevel}
         initialRevenueYear="2026-27"
       >
-        <button className="mr-btn-primary" onClick={fetchReport} disabled={loading}>
+        <button
+          className="mr-btn-primary"
+          onClick={fetchReport}
+          disabled={loading || !selection.circleCode}
+        >
           {loading ? 'लोड होत आहे…' : 'डेटा मिळवा'}
         </button>
       </RoleWiseLocationFilter>
@@ -307,10 +345,10 @@ const ccodePayload = sajjaList
                 ) : reportData.length === 0 ? (
                   <tr>
                     <td colSpan={totalColumns} style={{ textAlign: 'center', padding: '20px' }}>
-                      {!selection.village
-                        ? 'कृपया गाव निवडा व "डेटा मिळवा" बटण दाबा'
+                      {!selection.circleCode
+                        ? 'कृपया मंडळ निवडा व "डेटा मिळवा" बटण दाबा'
                         : fetched
-                          ? 'निवडलेल्या गावासाठी डेटा उपलब्ध नाही'
+                          ? 'निवडलेल्या ठिकाणासाठी डेटा उपलब्ध नाही'
                           : 'डेटा पाहण्यासाठी "डेटा मिळवा" बटण दाबा'}
                     </td>
                   </tr>

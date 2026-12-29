@@ -274,7 +274,7 @@ const normalizeSajjaRows = (payload) => {
       sajjaMap.set(sCode, sName || sCode)
     }
 
-    const vCode = trimStr(s.villageCode ?? s.village_code ?? s.vCode ?? s.cCode)
+    const vCode = trimStr( s.cCode ?? s.ccode)
     const vName = trimStr(s.villageName ?? s.village_name ?? s.name ?? '')
     if (vCode !== '' && !villageMap.has(vCode)) {
       villageMap.set(vCode, {
@@ -349,12 +349,12 @@ const DEFAULT_REVENUE_YEARS = [
 ]
 
 const DIVISION_OPTIONS = [
-  { value: '1', label: 'अमरावती' },
-  { value: '2', label: 'छत्रपती संभाजीनगर' },
-  { value: '3', label: 'कोकण' },
-  { value: '4', label: 'नागपूर' },
-  { value: '5', label: 'नाशिक' },
-  { value: '6', label: 'पुणे' },
+  { value: '1', label: 'पुणे' },
+  { value: '2', label: 'नागपूर' },
+  { value: '3', label: 'नाशिक' },
+  { value: '4', label: 'छत्रपती संभाजीनगर' },
+  { value: '5', label: 'कोकण(मुंबई)' },
+  { value: '6', label: 'अमरावती' },
 ]
 
 const SUBDIVISION_OPTIONS = []
@@ -380,6 +380,7 @@ const RoleWiseLocationFilter = ({
   const desg = loginData.desg || localStorage.getItem('desg') || ''
   const isDDE = desg === 'DDE'
   const isDDC = desg === 'DDC'
+  const isSC = desg === 'SC'
 
   const talukaLst = useMemo(() => {
     const ls = readTalukaLst()
@@ -397,7 +398,7 @@ const RoleWiseLocationFilter = ({
   // DDE: district fixed (own district), taluka selectable from talukaLst.
   const divisionEnabled = level >= ROLE_LEVEL.SC
   const districtEnabled = isDDC ? true : isDDE ? false : level >= ROLE_LEVEL.DDC
-  const subDivisionEnabled = level === ROLE_LEVEL.SDO || isDDC
+  const subDivisionEnabled = level === ROLE_LEVEL.SDO || isDDC || isSC
   const talukaEnabled = isDDC ? true : isDDE ? true : level >= ROLE_LEVEL.TAHSIL
   const circleEnabled = true
 
@@ -463,10 +464,10 @@ const RoleWiseLocationFilter = ({
     return hdrs
   }
 
-  /* ---------------- DDC: 1) getDropDownsDistrict/{divisionCode} ---------------- */
+  /* ---------------- DDC/SC: 1) Fetch districts ---------------- */
   useEffect(() => {
-    if (!isDDC) return
-    const divCode = trimStr(defaultDivision)
+    if (!isDDC && !isSC) return
+    const divCode = trimStr(divisionValue || defaultDivision)
     if (!divCode) {
       setDdcDistricts([])
       return
@@ -500,12 +501,12 @@ const RoleWiseLocationFilter = ({
       controller.abort()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isDDC, defaultDivision, loginData])
+  }, [isDDC, isSC, divisionValue, defaultDivision, loginData])
 
-  /* ---------------- DDC: 2) getSubDivisionsByDistrictCode/{districtCode} ---------------- */
+  /* ---------------- DDC/SC: 2) get sub-divisions by district ---------------- */
   useEffect(() => {
-    if (!isDDC) return
-    const distCode = trimStr(districtValue || defaultDistrict)
+    if (!isDDC && !isSC) return
+    const distCode = trimStr(districtValue || (isSC ? '' : defaultDistrict))
     if (!distCode) {
       setDdcSubDivisions([])
       return
@@ -539,11 +540,11 @@ const RoleWiseLocationFilter = ({
       controller.abort()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isDDC, districtValue, defaultDistrict, loginData])
+  }, [isDDC, isSC, districtValue, defaultDistrict, loginData])
 
-  /* ---------------- DDC: 3) getTalukasBySubDivisionCode/{subDivisionCode} ---------------- */
+  /* ---------------- DDC/SC: 3) get talukas by sub-division ---------------- */
   useEffect(() => {
-    if (!isDDC) return
+    if (!isDDC && !isSC) return
     const subDivCode = trimStr(subDivisionValue)
     if (!subDivCode) {
       setDdcTalukas([])
@@ -578,7 +579,7 @@ const RoleWiseLocationFilter = ({
       controller.abort()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isDDC, subDivisionValue, loginData])
+  }, [isDDC, isSC, subDivisionValue, loginData])
 
   /* ---------------- 4) Fetch getDropDownsVillage for encryHeaders ---------------- */
   useEffect(() => {
@@ -761,22 +762,22 @@ console.log(json,"sazaListttttttt")
   }, [lsDivisionCode])
 
   const subDivisionOptions = useMemo(() => {
-    if (isDDC && ddcSubDivisions.length) return ddcSubDivisions
+    if ((isDDC || isSC) && ddcSubDivisions.length) return ddcSubDivisions
     return SUBDIVISION_OPTIONS
-  }, [isDDC, ddcSubDivisions])
+  }, [isDDC, isSC, ddcSubDivisions])
 
   const districtOptions = useMemo(() => {
-    if (isDDC && ddcDistricts.length) return ddcDistricts
+    if ((isDDC || isSC) && ddcDistricts.length) return ddcDistricts
 
     const opts = uniqueOptions(villageData, 'districtCode', (v) => v.districtName || v.districtCode)
     if (lsDistrictCode && !opts.some((o) => String(o.value) === String(lsDistrictCode))) {
       opts.push({ value: String(lsDistrictCode), label: lsDistrictName || String(lsDistrictCode) })
     }
     return opts
-  }, [isDDC, ddcDistricts, villageData, lsDistrictCode, lsDistrictName])
+  }, [isDDC, isSC, ddcDistricts, villageData, lsDistrictCode, lsDistrictName])
 
   const talukaOptions = useMemo(() => {
-    if (isDDC) return ddcTalukas
+    if (isDDC || isSC) return ddcTalukas
 
     if (isDDE && talukaLst.length) {
       const map = new Map()
@@ -797,7 +798,7 @@ console.log(json,"sazaListttttttt")
       opts.push({ value: String(lsTalukaCode), label: lsTalukaName || String(lsTalukaCode) })
     }
     return opts
-  }, [isDDC, ddcTalukas, isDDE, talukaLst, byDistrict, lsTalukaCode, lsTalukaName])
+  }, [isDDC, isSC, ddcTalukas, isDDE, talukaLst, byDistrict, lsTalukaCode, lsTalukaName])
 
   const circleOptions = useMemo(() => {
     if (mandals.length) return mandals
@@ -871,6 +872,10 @@ console.log(json,"sazaListttttttt")
     onChange?.({
       village: selVillage,
       villageName: villageObj?.villageName || labelOf(villageOptions, selVillage),
+      villageCodes: villageOptions
+        .filter((v) => !selVillage || String(v.value) === String(selVillage))
+        .map((v) => trimStr(v.value))
+        .filter(Boolean),
       sajja: selSajja,
       sajjaName: sajjaObj?.sajjaName || labelOf(sajjaOptions, selSajja),
       revenueYear: selYear,
@@ -976,7 +981,7 @@ console.log(json,"sazaListttttttt")
           value={districtValue}
           options={districtOptions}
           onChange={handleDistrictChange}
-          disabled={!districtEnabled || (isDDC && loadingDistricts)}
+          disabled={!districtEnabled || ((isDDC || isSC) && loadingDistricts)}
         />
         {subDivisionEnabled && (
           <FilterSelect
@@ -985,7 +990,7 @@ console.log(json,"sazaListttttttt")
             value={subDivisionValue}
             options={subDivisionOptions}
             onChange={handleSubDivisionChange}
-            disabled={isDDC && loadingSubDivisions}
+            disabled={(isDDC || isSC) && loadingSubDivisions}
           />
         )}
         <FilterSelect
@@ -994,7 +999,7 @@ console.log(json,"sazaListttttttt")
           value={talukaValue}
           options={talukaOptions}
           onChange={handleTalukaChange}
-          disabled={!talukaEnabled || (isDDC && loadingTalukas)}
+          disabled={!talukaEnabled || ((isDDC || isSC) && loadingTalukas)}
         />
         <FilterSelect
           label="मंडळ"
