@@ -92,6 +92,11 @@ const Login = () => {
     }else if(data?.divisionLst && data?.divisionLst.length > 0){
       localStorage.setItem('divisionCode', data?.divisionLst[0]?.divisionCode || '')
     }
+    if(data?.roles=="ROLE_DDC"){
+      localStorage.setItem('divisionCode', data?.divisionLst[0]?.divisionCode || '')
+    }
+
+    
 
     // ---- 2. Redux ----
     dispatch(
