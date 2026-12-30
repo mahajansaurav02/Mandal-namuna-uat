@@ -1,22 +1,23 @@
 import ExportToExcel from './ExportToExcelFile';
 import ExportToExcelVasuli from './ExportToExcelVasuliFile';
+import ExportToExcelDyslr from './ExportToExcelDyslrFile';
 // ===== Sejal | Imported the Taluka Ghoshwara table component. =====
 // import TalukaGoshwaraReport from './components/TalukaGoshwaraReport';
 //===================================================================
 import {
-  ArrowLeftOutlined,
   DownloadOutlined,
   // InfoCircleOutlined,
   LoadingOutlined,
 } from '@ant-design/icons';
 import react, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import URLS from 'src/URLS.js';
 import useAxios from 'src/views/Mandal_Office/Mis-echawadi/use-axios.js';
 import { useModel } from 'src/Models/useModel.js';
 import { useEffect } from 'react';
 import React from 'react';
 import axios from 'axios';
-import styles from './dashboard.module.css';
+import styles from './mis.module.css';
 import styled from '@emotion/styled';
 import { Tabs } from 'antd';
 import { useNavigate } from 'react-router-dom';
@@ -53,6 +54,12 @@ import { log } from 'lodash-decorators/utils';
 
 // import { LoadingButton } from '@mui/lab';
 // import LoadingButton from '@mui/lab/LoadingButton';
+
+// Renders its children inside the tab bar's right-hand slot (so the "Download as XLS"
+// button shares one row with the tabs, date and year select), only for its own tab.
+const MisDownloadSlot = ({ slot, show, children }) =>
+  slot && show ? createPortal(children, slot) : null;
+
 
 const topColResponsiveProps = {
   xs: 24,
@@ -114,6 +121,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
   // ===== Sejal | FIX: Controlled Tabs using activeKey.
   // Prevents tabs from resetting to Tab 1 after re-render. =====
   const [activeTab, setActiveTab] = useState('tab1');
+  const [downloadSlot, setDownloadSlot] = useState(null);
   // ==================================================================================================
 
   const [dashBoardDetail1_2023_2024_Dist, setDashBoardDetail1_2023_2024_Dist] = useState();
@@ -361,6 +369,29 @@ export const IntroduceRow = ({ loading, visitData }) => {
     }
     return 0;
   };
+
+  // rows for the DYSLR tab Excel export (same figures as the on-screen table)
+  const dyslrPct = (r) => `${Math.round(calculateAbstractCompletedCount(r))}%`;
+  const dyslrRow = (name, r) => [
+    name,
+    r?.districtsCount,
+    r?.totalTaluka,
+    r?.totalVillages,
+    r?.totalDyslrWorkCount,
+    r?.dyslrWorkCompletedCount,
+    r?.dyslrAdbstractAddedCount,
+    dyslrPct(r),
+  ];
+  const dyslrTalukaRow = (r) => [
+    r?.talukaName,
+    '',
+    '',
+    r?.totalVillages,
+    r?.totalDyslrWorkCount == 'null' ? '0' : r?.totalDyslrWorkCount,
+    Math.round((r?.totalDyslrWorkCount * 100) / r?.totalVillages),
+    r?.dyslrAdbstractAddedCount,
+    dyslrPct(r),
+  ];
   const getStaticMISData = async () => {
     sendRequest(
       `${URLS.AuthURL}/staticDashboard?code=0&year=2022-2023`,
@@ -1968,54 +1999,11 @@ export const IntroduceRow = ({ loading, visitData }) => {
     }
   };
 
-  const handleClick = () => {
-    navigate('/user/login');
-  };
 
 
 
   return (
-    <div style={{ margin: '20px' }}>
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'flex-end',
-          alignItems: 'center',
-          gap: '15px',
-          marginTop: '25px',
-        }}
-      >
-        {/* Go to MIS Button */}
-        <Button type="primary" className="go-to-mis-button" onClick={handleClick}>
-          <ArrowLeftOutlined
-            style={{ marginRight: '8px', fontSize: '16px', marginBottom: '3px' }}
-          />
-          Go to Login
-        </Button>
-
-        {/* Date */}
-        <h3 style={{ margin: 0 }}>
-          <b>(आज रोजी : {`${day} - ${month} - ${year}`})</b>
-        </h3>
-
-        {/* Year Dropdown */}
-        <FormControl sx={{ width: 160 }} size="small">
-          <InputLabel id="demo-simple-select-label">Select Year</InputLabel>
-          <Select
-            labelId="demo-simple-select-label"
-            id="demo-simple-select"
-            value={selectedYear}
-            label="Select Revenue Year"
-            onChange={handleYearChange}
-          >
-            <MenuItem value="2022-2023">2022-2023</MenuItem>
-            <MenuItem value="2023-2024">2023-2024</MenuItem>
-            <MenuItem value="2024-2025">2024-2025</MenuItem>
-            <MenuItem value="2025-2026">2025-2026</MenuItem>
-            <MenuItem value="2026-2027">2026-2027</MenuItem>
-          </Select>
-        </FormControl>
-      </div>
+    <div className={styles.misPage}>
       {/* ===== Sejal | FIX: Tab switching issue.
     Changed Tabs from uncontrolled to controlled using activeKey + onChange.
     Also fixed animated from string to boolean. ===== */}
@@ -2024,6 +2012,38 @@ export const IntroduceRow = ({ loading, visitData }) => {
         onChange={(key) => {
           setActiveTab(key);
           callbackTabClicked(key);
+        }}
+        tabBarExtraContent={{
+          right: (
+            <div className={styles.misTabExtra}>
+              {/* Date */}
+              <h3 className={styles.misDate}>
+                आज रोजी : <b>{`${day} - ${month} - ${year}`}</b>
+              </h3>
+
+              {/* Year Dropdown */}
+              <FormControl className={styles.misYearSelect} size="small">
+                <InputLabel id="demo-simple-select-label">Select Year</InputLabel>
+                <Select
+                  labelId="demo-simple-select-label"
+                  id="demo-simple-select"
+                  value={selectedYear}
+                  label="Select Year"
+                  onChange={handleYearChange}
+                  MenuProps={{ PaperProps: { sx: { maxHeight: 280 } } }}
+                >
+                  <MenuItem value="2022-2023">2022-2023</MenuItem>
+                  <MenuItem value="2023-2024">2023-2024</MenuItem>
+                  <MenuItem value="2024-2025">2024-2025</MenuItem>
+                  <MenuItem value="2025-2026">2025-2026</MenuItem>
+                  <MenuItem value="2026-2027">2026-2027</MenuItem>
+                </Select>
+              </FormControl>
+
+              {/* "Download as XLS" of the active tab is rendered here (MisDownloadSlot) */}
+              <span ref={setDownloadSlot} className={styles.misDownloadSlot} />
+            </div>
+          ),
         }}
         type="card"
         size="large"
@@ -2040,16 +2060,18 @@ export const IntroduceRow = ({ loading, visitData }) => {
             <>
               {/*Current year 2023-2024 */}
               <Paper className={styles.Footercard}>
-                <ExportToExcel
+                <MisDownloadSlot slot={downloadSlot} show={activeTab === 'tab1'}>
+<ExportToExcel
                   data={dashBoardDetail}
                   total={dashBoardCount}
                   btnName={'GridDivision'}
                 >
                   <DownloadOutlined />
                 </ExportToExcel>
+</MisDownloadSlot>
                 {/* <h1>2023-2024 Prev</h1> */}
 
-                <Paper className={styles.Footercard} style={{ height: '800px', overflowY: 'auto' }}>
+                <Paper className={`${styles.Footercard} ${styles.misScroll}`}>
                   {/* Main Grid */}
                   <Grid
                     container
@@ -2077,7 +2099,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 120 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                             {/* विभाग/जिल्हा नाव */}
                             विभाग/जिल्हा
@@ -2095,8 +2117,8 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             component="div"
                             align="center"
                             style={{
-                              backgroundColor: '#002884',
-                              color: '#F0F2F5',
+                              backgroundColor: 'var(--mis-head-bg)',
+                              color: 'var(--mis-head-fg)',
                             }}
                           >
                             {/* जिल्ह्यांची संख्या */}
@@ -2114,7 +2136,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 120 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                             {/* तालुक्यांची संख्या */}
                             तालुके
@@ -2131,7 +2153,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 120 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                             एकूण गावांची संख्या
                           </Typography>
@@ -2147,7 +2169,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 120 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                             {/* एकूण खातेदारांची संख्या */}
                             {/* ग. न . भरलेली माहिती */}
@@ -2165,7 +2187,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 120 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                             गावनमुने पूर्ण भरलेबाबत घोषणा केलेली गाव संख्या
                           </Typography>
@@ -2185,8 +2207,8 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             component="div"
                             align="center"
                             style={{
-                              backgroundColor: '#002884',
-                              color: '#F0F2F5',
+                              backgroundColor: 'var(--mis-head-bg)',
+                              color: 'var(--mis-head-fg)',
                               fontSize: '12px',
                             }}
                           >
@@ -2208,8 +2230,8 @@ export const IntroduceRow = ({ loading, visitData }) => {
                               component="div"
                               align="center"
                               style={{
-                                backgroundColor: '#002884',
-                                color: '#F0F2F5',
+                                backgroundColor: 'var(--mis-head-bg)',
+                                color: 'var(--mis-head-fg)',
                                 fontSize: '12px',
                               }}
                             >
@@ -2227,8 +2249,8 @@ export const IntroduceRow = ({ loading, visitData }) => {
                               component="div"
                               align="center"
                               style={{
-                                backgroundColor: '#002884',
-                                color: '#F0F2F5',
+                                backgroundColor: 'var(--mis-head-bg)',
+                                color: 'var(--mis-head-fg)',
                                 fontSize: '12px',
                               }}
                             >
@@ -2245,8 +2267,8 @@ export const IntroduceRow = ({ loading, visitData }) => {
                               component="div"
                               align="center"
                               style={{
-                                backgroundColor: '#002884',
-                                color: '#F0F2F5',
+                                backgroundColor: 'var(--mis-head-bg)',
+                                color: 'var(--mis-head-fg)',
                                 paddingTop: '20',
                               }}
                             >
@@ -2265,7 +2287,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 120 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                             {/* भाग - १ मधील गावांची संख्या */}
                             {/* 100 % मागणी निश्चिती केलेले गांव संख्या */}
@@ -2284,7 +2306,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 120 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                             १००% वसूली झालेल्या गावांची संख्या
                           </Typography>
@@ -2315,9 +2337,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                               }}
                             >
                               <Card>
-                                <Box
+                                <Box className={`mis-row-division${showDistrict === true && r.divisionCode === divisionCode ? ' mis-open' : ''}`}
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -2371,9 +2393,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             {/* )} */}
                             <Grid item xs={24} sm={24} md={24} lg={2} xl={2}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -2387,9 +2409,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid>
                             <Grid item xs={24} sm={24} md={24} lg={2} xl={2}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -2403,9 +2425,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid>
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -2419,9 +2441,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid>
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -2435,9 +2457,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid>
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -2451,9 +2473,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid>
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -2470,9 +2492,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
 
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -2486,9 +2508,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid>
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -2503,9 +2525,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid>
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -2519,9 +2541,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid>
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -2557,10 +2579,10 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                   >
                                     <Grid item xs={24} sm={24} md={24} lg={2} xl={3}>
                                       <Card>
-                                        <Box
+                                        <Box className={`mis-row-district${showTaluka === true && r.districtCode === districtsCode ? ' mis-open' : ''}`}
                                           sx={{
                                             // bgcolor: '#91ceff',
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
                                         >
@@ -2613,9 +2635,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={2} xl={2}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
@@ -2630,9 +2652,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={2} xl={2}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
@@ -2647,9 +2669,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
@@ -2664,9 +2686,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
@@ -2681,9 +2703,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             // height: 50,
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
@@ -2698,9 +2720,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             // height: 50,
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
@@ -2717,9 +2739,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
 
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
@@ -2734,9 +2756,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
@@ -2753,9 +2775,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
@@ -2770,9 +2792,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
@@ -2810,10 +2832,10 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                           >
                                             <Grid item xs={24} sm={24} md={24} lg={2} xl={3}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
                                                     // bgcolor: '#91ceff',
-                                                    bgcolor: '#F0F2F5',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -2840,9 +2862,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                             </Grid>
                                             <Grid item xs={24} sm={24} md={24} lg={2} xl={2}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
-                                                    bgcolor: '#F0F2F5',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -2857,9 +2879,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                             </Grid>
                                             <Grid item xs={24} sm={24} md={24} lg={2} xl={2}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
-                                                    bgcolor: '#F0F2F5',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -2875,10 +2897,10 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                             </Grid>
                                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
                                                     // bgcolor: '#F0F2F5',
-                                                    bgcolor: '#e4f4ff',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -2892,9 +2914,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                             </Grid>
                                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
-                                                    bgcolor: '#e4f4ff',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -2923,9 +2945,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                             </Grid>
                                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
-                                                    bgcolor: '#e4f4ff',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -2954,9 +2976,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                             </Grid>
                                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
-                                                    bgcolor: '#e4f4ff',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -2988,9 +3010,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                             {/* 7777 */}
                                             <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
-                                                    bgcolor: '#e4f4ff',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -3018,9 +3040,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                             </Grid>
                                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
-                                                    bgcolor: '#e4f4ff',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -3039,9 +3061,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                             </Grid>
                                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
-                                                    bgcolor: '#e4f4ff',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -3069,9 +3091,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                             </Grid>
                                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
-                                                    bgcolor: '#e4f4ff',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -3110,12 +3132,12 @@ export const IntroduceRow = ({ loading, visitData }) => {
                           {/* District एकूण */}
                           {showDistrict === true && r.divisionCode === divisionCode && (
                             <div>
-                              <Grid container spacing={1} columns={24}>
+                              <Grid className="mis-total-row" container spacing={1} columns={24}>
                                 <Grid item xs={24} sm={24} md={24} lg={2} xl={3}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -3130,9 +3152,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                 </Grid>
                                 <Grid item xs={24} sm={24} md={24} lg={2} xl={2}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -3148,9 +3170,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                 </Grid>
                                 <Grid item xs={24} sm={24} md={24} lg={2} xl={2}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -3166,9 +3188,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                 </Grid>
                                 <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -3185,9 +3207,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                 </Grid>
                                 <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -3204,9 +3226,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                 </Grid>
                                 <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -3225,9 +3247,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                 </Grid>
                                 <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -3245,9 +3267,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
 
                                 <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -3266,9 +3288,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                 </Grid>
                                 <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -3287,9 +3309,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                 </Grid>
                                 <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -3308,9 +3330,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                 </Grid>
                                 <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -3335,12 +3357,12 @@ export const IntroduceRow = ({ loading, visitData }) => {
                     })}
 
                   {/* Division एकूण */}
-                  <Grid container spacing={1} columns={24} style={{ padding: '2px' }}>
+                  <Grid className="mis-total-row" container spacing={1} columns={24} style={{ padding: '2px' }}>
                     <Grid item xs={24} sm={24} md={24} lg={2} xl={3}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -3355,9 +3377,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                     </Grid>
                     <Grid item xs={24} sm={24} md={24} lg={2} xl={2}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -3371,9 +3393,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                     </Grid>
                     <Grid item xs={24} sm={24} md={24} lg={2} xl={2}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -3387,9 +3409,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                     </Grid>
                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -3404,9 +3426,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
 
                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -3422,9 +3444,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                     {/* New variable Mapped */}
                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -3438,9 +3460,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                     </Grid>
                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -3455,9 +3477,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                     </Grid>
                     {/* <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -3471,9 +3493,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                     </Grid> */}
                     <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -3487,9 +3509,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                     </Grid>
                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -3504,9 +3526,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                     </Grid>
                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -3520,9 +3542,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                     </Grid>
                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -3549,15 +3571,17 @@ export const IntroduceRow = ({ loading, visitData }) => {
                   <DownloadOutlined />
                 </ExportToExcel> */}
 
-                <ExportToExcel
+                <MisDownloadSlot slot={downloadSlot} show={activeTab === 'tab1'}>
+<ExportToExcel
                   data={dashBoardDetail}
                   total={dashBoardCount}
                   btnName={'GridDivision'}
                 >
                   <DownloadOutlined />
                 </ExportToExcel>
+</MisDownloadSlot>
 
-                <Paper className={styles.Footercard} style={{ height: '800px', overflowY: 'auto' }}>
+                <Paper className={`${styles.Footercard} ${styles.misScroll}`}>
                   {/* Main Grid */}
                   <Grid
                     container
@@ -3585,7 +3609,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 120 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                             {/* विभाग/जिल्हा नाव */}
                             विभाग/जिल्हा
@@ -3603,8 +3627,8 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             component="div"
                             align="center"
                             style={{
-                              backgroundColor: '#002884',
-                              color: '#F0F2F5',
+                              backgroundColor: 'var(--mis-head-bg)',
+                              color: 'var(--mis-head-fg)',
                             }}
                           >
                             {/* जिल्ह्यांची संख्या */}
@@ -3622,7 +3646,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 120 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                             {/* तालुक्यांची संख्या */}
                             तालुके
@@ -3639,7 +3663,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 120 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                             एकूण गावांची संख्या
                           </Typography>
@@ -3655,7 +3679,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 120 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                             {/* एकूण खातेदारांची संख्या */}
                             {/* ग. न . भरलेली माहिती */}
@@ -3673,7 +3697,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 120 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                             गावनमुने पूर्ण भरलेबाबत घोषणा केलेली गाव संख्या
                           </Typography>
@@ -3689,7 +3713,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 70 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                            
                             १००% मागणी निश्चिती केलेली गांव संख्या
@@ -3709,8 +3733,8 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             component="div"
                             align="center"
                             style={{
-                              backgroundColor: '#002884',
-                              color: '#F0F2F5',
+                              backgroundColor: 'var(--mis-head-bg)',
+                              color: 'var(--mis-head-fg)',
                               fontSize: '12px',
                             }}
                           >
@@ -3732,8 +3756,8 @@ export const IntroduceRow = ({ loading, visitData }) => {
                               component="div"
                               align="center"
                               style={{
-                                backgroundColor: '#002884',
-                                color: '#F0F2F5',
+                                backgroundColor: 'var(--mis-head-bg)',
+                                color: 'var(--mis-head-fg)',
                                 fontSize: '12px',
                               }}
                             >
@@ -3751,8 +3775,8 @@ export const IntroduceRow = ({ loading, visitData }) => {
                               component="div"
                               align="center"
                               style={{
-                                backgroundColor: '#002884',
-                                color: '#F0F2F5',
+                                backgroundColor: 'var(--mis-head-bg)',
+                                color: 'var(--mis-head-fg)',
                                 fontSize: '12px',
                               }}
                             >
@@ -3769,8 +3793,8 @@ export const IntroduceRow = ({ loading, visitData }) => {
                               component="div"
                               align="center"
                               style={{
-                                backgroundColor: '#002884',
-                                color: '#F0F2F5',
+                                backgroundColor: 'var(--mis-head-bg)',
+                                color: 'var(--mis-head-fg)',
                                 paddingTop: '20',
                               }}
                             >
@@ -3790,8 +3814,8 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             component="div"
                             align="center"
                             style={{
-                              backgroundColor: '#002884',
-                              color: '#F0F2F5',
+                              backgroundColor: 'var(--mis-head-bg)',
+                              color: 'var(--mis-head-fg)',
                               fontSize: '12px',
                             }}
                           >
@@ -3810,7 +3834,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 120 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                             १००% मागणी निश्चिती न करता वसूली सुरू केलेल्या गावांची संख्या
                           </Typography>
@@ -3826,7 +3850,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 120 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                             <p>एकुण</p>
                           </Typography>
@@ -3842,7 +3866,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 120 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                             {/* भाग - १ मधील गावांची संख्या */}
                             {/* 100 % मागणी निश्चिती केलेले गांव संख्या */}
@@ -3861,7 +3885,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 120 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                             १००% वसूली झालेल्या गावांची संख्या
                           </Typography>
@@ -3892,9 +3916,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                               }}
                             >
                               <Card>
-                                <Box
+                                <Box className={`mis-row-division${showDistrict === true && r.divisionCode === divisionCode ? ' mis-open' : ''}`}
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -3961,9 +3985,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             {/* )} */}
                             <Grid item xs={24} sm={24} md={24} lg={2} xl={2}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -3977,9 +4001,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid>
                             <Grid item xs={24} sm={24} md={24} lg={2} xl={2}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -3993,9 +4017,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid>
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -4009,9 +4033,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid>
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -4025,9 +4049,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid>
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -4041,9 +4065,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid>
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -4060,9 +4084,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
 
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -4076,9 +4100,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid>
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -4093,9 +4117,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid>
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -4109,9 +4133,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid>
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -4147,10 +4171,10 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                   >
                                     <Grid item xs={24} sm={24} md={24} lg={2} xl={3}>
                                       <Card>
-                                        <Box
+                                        <Box className={`mis-row-district${showTaluka === true && r.districtCode === districtsCode ? ' mis-open' : ''}`}
                                           sx={{
                                             // bgcolor: '#91ceff',
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
                                         >
@@ -4224,9 +4248,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={2} xl={2}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
@@ -4241,9 +4265,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={2} xl={2}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
@@ -4258,9 +4282,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
@@ -4276,9 +4300,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
 
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
@@ -4293,9 +4317,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             // height: 50,
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
@@ -4310,9 +4334,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             // height: 50,
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
@@ -4329,9 +4353,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
 
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
@@ -4346,9 +4370,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
@@ -4364,9 +4388,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
@@ -4381,9 +4405,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
@@ -4421,10 +4445,10 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                           >
                                             <Grid item xs={24} sm={24} md={24} lg={2} xl={3}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
                                                     // bgcolor: '#91ceff',
-                                                    bgcolor: '#F0F2F5',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -4456,9 +4480,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                             </Grid>
                                             <Grid item xs={24} sm={24} md={24} lg={2} xl={2}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
-                                                    bgcolor: '#F0F2F5',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -4473,9 +4497,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                             </Grid>
                                             <Grid item xs={24} sm={24} md={24} lg={2} xl={2}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
-                                                    bgcolor: '#F0F2F5',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -4491,10 +4515,10 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                             </Grid>
                                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
                                                     // bgcolor: '#F0F2F5',
-                                                    bgcolor: '#e4f4ff',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -4522,9 +4546,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                             </Grid>
                                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
-                                                    bgcolor: '#e4f4ff',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -4553,9 +4577,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                             </Grid>
                                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
-                                                    bgcolor: '#e4f4ff',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -4583,9 +4607,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                             </Grid>
                                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
-                                                    bgcolor: '#e4f4ff',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -4616,9 +4640,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                             </Grid>
                                             {/* <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
-                                                    bgcolor: '#e4f4ff',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -4648,9 +4672,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                             {/* 7777 */}
                                             <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
-                                                    bgcolor: '#e4f4ff',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -4677,9 +4701,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                             </Grid>
                                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
-                                                    bgcolor: '#e4f4ff',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -4707,9 +4731,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                             </Grid>
                                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
-                                                    bgcolor: '#e4f4ff',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -4736,9 +4760,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                             </Grid>
                                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
-                                                    bgcolor: '#e4f4ff',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -4777,12 +4801,12 @@ export const IntroduceRow = ({ loading, visitData }) => {
                           {/* District एकूण */}
                           {showDistrict === true && r.divisionCode === divisionCode && (
                             <div>
-                              <Grid container spacing={1} columns={24}>
+                              <Grid className="mis-total-row" container spacing={1} columns={24}>
                                 <Grid item xs={24} sm={24} md={24} lg={2} xl={3}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -4797,9 +4821,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                 </Grid>
                                 <Grid item xs={24} sm={24} md={24} lg={2} xl={2}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -4813,9 +4837,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                 </Grid>
                                 <Grid item xs={24} sm={24} md={24} lg={2} xl={2}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -4829,9 +4853,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                 </Grid>
                                 <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -4846,9 +4870,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
 
                                 <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -4862,9 +4886,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                 </Grid>
                                 <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -4878,9 +4902,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                 </Grid>
                                 <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -4896,9 +4920,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
 
                                 <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -4912,9 +4936,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                 </Grid>
                                 <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -4929,9 +4953,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                 </Grid>
                                 <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -4945,9 +4969,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                 </Grid>
                                 <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -4967,12 +4991,12 @@ export const IntroduceRow = ({ loading, visitData }) => {
                     })}
 
                   {/* Division एकूण */}
-                  <Grid container spacing={1} columns={24} style={{ padding: '2px' }}>
+                  <Grid className="mis-total-row" container spacing={1} columns={24} style={{ padding: '2px' }}>
                     <Grid item xs={24} sm={24} md={24} lg={2} xl={3}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -4987,9 +5011,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                     </Grid>
                     <Grid item xs={24} sm={24} md={24} lg={2} xl={2}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -5003,9 +5027,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                     </Grid>
                     <Grid item xs={24} sm={24} md={24} lg={2} xl={2}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -5019,9 +5043,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                     </Grid>
                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -5036,9 +5060,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
 
                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -5054,9 +5078,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                     {/* New variable Mapped */}
                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -5070,9 +5094,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                     </Grid>
                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -5088,9 +5112,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
 
                     <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -5104,9 +5128,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                     </Grid>
                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -5121,9 +5145,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                     </Grid>
                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -5137,9 +5161,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                     </Grid>
                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -5163,7 +5187,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
           {showStaticDashboard == true && (
             <>
               <Paper className={styles.Footercard}>
-                <Paper className={styles.Footercard} style={{ height: '800px', overflowY: 'auto' }}>
+                <Paper className={`${styles.Footercard} ${styles.misScroll}`}>
                   {/* Main Grid */}
                   <Grid
                     container
@@ -5191,7 +5215,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 70 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                             विभाग/जिल्हा नाव
                           </Typography>
@@ -5208,8 +5232,8 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             component="div"
                             align="center"
                             style={{
-                              backgroundColor: '#002884',
-                              color: '#F0F2F5',
+                              backgroundColor: 'var(--mis-head-bg)',
+                              color: 'var(--mis-head-fg)',
                             }}
                           >
                             जिल्ह्यांची संख्या
@@ -5226,7 +5250,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 70 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                             तालुक्यांची संख्या
                           </Typography>
@@ -5242,7 +5266,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 70 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                             एकूण गावांची संख्या
                           </Typography>
@@ -5259,7 +5283,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 70 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                             भाग - १ मधील गावांची संख्या
                           </Typography>
@@ -5275,7 +5299,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 70 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                             लॉगिन गावांची संख्या
                           </Typography>
@@ -5291,7 +5315,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 70 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                             वसुली करणाऱ्या गावांची माहिती
                           </Typography>
@@ -5307,7 +5331,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 70 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                             एकूण भरलेली माहिती
                           </Typography>
@@ -5338,9 +5362,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                               }}
                             >
                               <Card>
-                                <Box
+                                <Box className={`mis-row-division${showDistrictforStaticDashboard === true && r.sequence == sequenceA ? ' mis-open' : ''}`}
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -5382,9 +5406,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             {/* )} */}
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -5398,9 +5422,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid>
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -5414,9 +5438,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid>
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -5430,9 +5454,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid>
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -5446,9 +5470,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid>
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -5462,9 +5486,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid>
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -5478,9 +5502,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid>
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -5516,9 +5540,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                   >
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.vibhagjillaha1d?.length >= 11 ? 60 : 50,
                                           }}
@@ -5533,9 +5557,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.vibhagjillaha1d?.length >= 11 ? 60 : 50,
                                           }}
@@ -5550,9 +5574,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.vibhagjillaha1d?.length >= 11 ? 60 : 50,
                                           }}
@@ -5567,9 +5591,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.vibhagjillaha1d?.length >= 11 ? 60 : 50,
                                           }}
@@ -5584,9 +5608,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             // height: 50,
                                             height: r.vibhagjillaha1d?.length >= 11 ? 60 : 50,
                                           }}
@@ -5601,9 +5625,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.vibhagjillaha1d?.length >= 11 ? 60 : 50,
                                           }}
@@ -5618,9 +5642,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.vibhagjillaha1d?.length >= 11 ? 60 : 50,
                                           }}
@@ -5635,9 +5659,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.vibhagjillaha1d?.length >= 11 ? 60 : 50,
                                           }}
@@ -5664,7 +5688,25 @@ export const IntroduceRow = ({ loading, visitData }) => {
         </Tabs.TabPane>
         {/* <Tabs.TabPane tab="भूमी उपाधीक्षक प्रगती अहवाल (DYSLR)" key="tab4"> */}
         <Tabs.TabPane tab="उप भूमि अधीक्षक प्रगती अहवाल (DYSLR)" key="tab4">
-          <Paper className={styles.Footercard} style={{ height: '800px', overflowY: 'auto' }}>
+          <MisDownloadSlot slot={downloadSlot} show={activeTab === 'tab4'}>
+<ExportToExcelDyslr
+            btnName={'GridDivision'}
+            tableId={'GridDivisionDyslr'}
+            filename={'DYSLR_Division'}
+            rows={(tab4Detail || []).map((r) => dyslrRow(r.divisionName, r))}
+            total={[
+              'एकूण',
+              dashBoardCountTab4?.districtsCountTT,
+              dashBoardCountTab4?.totalTalukaTT,
+              dashBoardCountTab4?.totalVillagesTT,
+              dashBoardCountTab4?.totalDyslrWorkCountTT,
+              Math.round(dashBoardCountTab4?.totalCountdyslrWorkCompletedCountDivisionTT),
+              Math.round(dashBoardCountTab4?.dyslrAdbstractAddedCount),
+              dyslrPct(dashBoardCountTab4),
+            ]}
+          />
+</MisDownloadSlot>
+          <Paper className={`${styles.Footercard} ${styles.misScroll}`}>
             <Grid
               container
               spacing={1}
@@ -5691,7 +5733,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                       sx={{ height: 95 }}
                       component="div"
                       align="center"
-                      style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                      style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                     >
                       {/* विभाग/जिल्हा नाव */}
                       विभाग/जिल्हा
@@ -5708,7 +5750,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                       sx={{ height: 95 }}
                       component="div"
                       align="center"
-                      style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                      style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                     >
                       जिल्ह्यांची संख्या
                     </Typography>
@@ -5724,7 +5766,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                       sx={{ height: 95 }}
                       component="div"
                       align="center"
-                      style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                      style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                     >
                       तालुक्यांची संख्या
                     </Typography>
@@ -5740,7 +5782,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                       sx={{ height: 95 }}
                       component="div"
                       align="center"
-                      style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                      style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                     >
                       एकूण गावांची संख्या
                     </Typography>
@@ -5756,7 +5798,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                       sx={{ height: 95 }}
                       component="div"
                       align="center"
-                      style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                      style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                     >
                       {/* एकूण खातेदारांची संख्या */}
                       {/* ग. न . भरलेली माहिती */}
@@ -5776,7 +5818,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                       sx={{ height: 95 }}
                       component="div"
                       align="center"
-                      style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                      style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                     >
                       {/* भाग - १ मधील गावांची संख्या */}
                       {/* 100 % मागणी निश्चिती केलेले गांव संख्या */}
@@ -5794,7 +5836,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                       sx={{ height: 95 }}
                       component="div"
                       align="center"
-                      style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                      style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                     >
                       {/* भाग - १ मधील गावांची संख्या */}
                       {/* 100 % मागणी निश्चिती केलेले गांव संख्या */}
@@ -5812,7 +5854,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                       sx={{ height: 95 }}
                       component="div"
                       align="center"
-                      style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                      style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                     >
                       {/* भाग - १ मधील गावांची संख्या */}
                       {/* 100 % मागणी निश्चिती केलेले गांव संख्या */}
@@ -5845,9 +5887,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                         }}
                       >
                         <Card>
-                          <Box
+                          <Box className={`mis-row-division${showDistrict4 === true && r.divisionCode === divisionCodeTab4 ? ' mis-open' : ''}`}
                             sx={{
-                              bgcolor: '#91ceff',
+                              bgcolor: 'var(--mis-row-division)',
                               height: 50,
                             }}
                           >
@@ -5873,6 +5915,24 @@ export const IntroduceRow = ({ loading, visitData }) => {
                               >
                                 {' '}
                                 <u>{r.divisionName}</u> &nbsp;&nbsp;
+                                {showDistrict4 === true && r.divisionCode === divisionCodeTab4 && (
+                                  <ExportToExcelDyslr
+                                    btnName={'GridDistrict'}
+                                    tableId={`GridDistrictDyslr${r.divisionCode}`}
+                                    filename={`DYSLR_${r.divisionName}`}
+                                    rows={(tab4Detail1 || []).map((d) => dyslrRow(d.districtName, d))}
+                                    total={[
+                                      'एकूण',
+                                      dashBoardCount1Tab4?.districtsCountTTI,
+                                      dashBoardCount1Tab4?.totalTalukaTTI,
+                                      dashBoardCount1Tab4?.totalVillagesTTI,
+                                      dashBoardCount1Tab4?.totalDyslrWorkCountTTI,
+                                      Math.round(dashBoardCount1Tab4?.totalCountdyslrWorkCompletedCountTTI),
+                                      Math.round(dashBoardCount1Tab4?.dyslrAdbstractAddedCount),
+                                      dyslrPct(dashBoardCount1Tab4),
+                                    ]}
+                                  />
+                                )}
                                 {showSpin === true && r.divisionCode === divisionCodeTab4 && (
                                   <Spin indicator={antIcon} />
                                 )}
@@ -5884,9 +5944,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                       {/* )} */}
                       <Grid item xs={24} sm={24} md={24} lg={2} xl={2}>
                         <Card>
-                          <Box
+                          <Box className="mis-row-division"
                             sx={{
-                              bgcolor: '#91ceff',
+                              bgcolor: 'var(--mis-row-division)',
                               height: 50,
                             }}
                           >
@@ -5900,9 +5960,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                       </Grid>
                       <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                         <Card>
-                          <Box
+                          <Box className="mis-row-division"
                             sx={{
-                              bgcolor: '#91ceff',
+                              bgcolor: 'var(--mis-row-division)',
                               height: 50,
                             }}
                           >
@@ -5916,9 +5976,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                       </Grid>
                       <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                         <Card>
-                          <Box
+                          <Box className="mis-row-division"
                             sx={{
-                              bgcolor: '#91ceff',
+                              bgcolor: 'var(--mis-row-division)',
                               height: 50,
                             }}
                           >
@@ -5932,9 +5992,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                       </Grid>
                       <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                         <Card>
-                          <Box
+                          <Box className="mis-row-division"
                             sx={{
-                              bgcolor: '#91ceff',
+                              bgcolor: 'var(--mis-row-division)',
                               height: 50,
                             }}
                           >
@@ -5948,9 +6008,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                       </Grid>
                       <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                         <Card>
-                          <Box
+                          <Box className="mis-row-division"
                             sx={{
-                              bgcolor: '#91ceff',
+                              bgcolor: 'var(--mis-row-division)',
                               height: 50,
                             }}
                           >
@@ -5964,9 +6024,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                       </Grid>
                       <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                         <Card>
-                          <Box
+                          <Box className="mis-row-division"
                             sx={{
-                              bgcolor: '#91ceff',
+                              bgcolor: 'var(--mis-row-division)',
                               height: 50,
                             }}
                           >
@@ -5980,9 +6040,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                       </Grid>
                       <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                         <Card>
-                          <Box
+                          <Box className="mis-row-division"
                             sx={{
-                              bgcolor: '#91ceff',
+                              bgcolor: 'var(--mis-row-division)',
                               height: 50,
                             }}
                           >
@@ -6016,10 +6076,10 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                 style={{ cursor: 'pointer' }}
                               >
                                 <Card>
-                                  <Box
+                                  <Box className={`mis-row-district${showTalukafortab4 === true && r.districtCode === districtsCode ? ' mis-open' : ''}`}
                                     sx={{
                                       // bgcolor: '#91ceff',
-                                      bgcolor: '#cce8ff',
+                                      bgcolor: 'var(--mis-row-district)',
                                       height: 50,
                                     }}
                                   >
@@ -6059,6 +6119,14 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                         }}
                                       >
                                         <u> {r.districtName}</u>
+                                        {showTalukafortab4 === true && r.districtCode === districtsCode && (
+                                          <ExportToExcelDyslr
+                                            btnName={'GridTaluka'}
+                                            tableId={`GridTalukaDyslr${r.districtCode}`}
+                                            filename={`DYSLR_${r.districtName}`}
+                                            rows={(dashBoardforTalukaTab4 || []).map((t) => dyslrTalukaRow(t))}
+                                          />
+                                        )}
 
                                         {showSpin2 === true &&
                                           r.districtsCode === districtsCode && (
@@ -6071,9 +6139,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                               </Grid>
                               <Grid item xs={24} sm={24} md={24} lg={2} xl={2}>
                                 <Card>
-                                  <Box
+                                  <Box className="mis-row-district"
                                     sx={{
-                                      bgcolor: '#cce8ff',
+                                      bgcolor: 'var(--mis-row-district)',
                                       height: 50,
                                     }}
                                   >
@@ -6087,9 +6155,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                               </Grid>
                               <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                 <Card>
-                                  <Box
+                                  <Box className="mis-row-district"
                                     sx={{
-                                      bgcolor: '#cce8ff',
+                                      bgcolor: 'var(--mis-row-district)',
                                       height: 50,
                                     }}
                                   >
@@ -6103,9 +6171,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                               </Grid>
                               <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                 <Card>
-                                  <Box
+                                  <Box className="mis-row-district"
                                     sx={{
-                                      bgcolor: '#cce8ff',
+                                      bgcolor: 'var(--mis-row-district)',
                                       height: 50,
                                     }}
                                   >
@@ -6119,9 +6187,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                               </Grid>
                               <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                 <Card>
-                                  <Box
+                                  <Box className="mis-row-district"
                                     sx={{
-                                      bgcolor: '#cce8ff',
+                                      bgcolor: 'var(--mis-row-district)',
                                       height: 50,
                                     }}
                                   >
@@ -6135,9 +6203,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                               </Grid>
                               <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                 <Card>
-                                  <Box
+                                  <Box className="mis-row-district"
                                     sx={{
-                                      bgcolor: '#cce8ff',
+                                      bgcolor: 'var(--mis-row-district)',
                                       height: 50,
                                     }}
                                   >
@@ -6164,9 +6232,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                               </Grid>
                               <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                 <Card>
-                                  <Box
+                                  <Box className="mis-row-district"
                                     sx={{
-                                      bgcolor: '#cce8ff',
+                                      bgcolor: 'var(--mis-row-district)',
                                       height: 50,
                                     }}
                                   >
@@ -6180,9 +6248,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                               </Grid>
                               {/* <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                 <Card>
-                                  <Box
+                                  <Box className="mis-row-district"
                                     sx={{
-                                      bgcolor: '#cce8ff',
+                                      bgcolor: 'var(--mis-row-district)',
                                       height: 50,
                                     }}
                                   >
@@ -6196,9 +6264,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                               </Grid> */}
                               <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                 <Card>
-                                  <Box
+                                  <Box className="mis-row-district"
                                     sx={{
-                                      bgcolor: '#cce8ff',
+                                      bgcolor: 'var(--mis-row-district)',
                                       height: 50,
                                     }}
                                   >
@@ -6236,10 +6304,10 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     >
                                       <Grid item xs={24} sm={24} md={24} lg={2} xl={2}>
                                         <Card>
-                                          <Box
+                                          <Box className="mis-row-taluka"
                                             sx={{
                                               // bgcolor: '#91ceff',
-                                              bgcolor: '#F0F2F5',
+                                              bgcolor: 'var(--mis-row-taluka)',
                                               height: 50,
                                             }}
                                           >
@@ -6267,9 +6335,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                       </Grid>
                                       <Grid item xs={24} sm={24} md={24} lg={2} xl={2}>
                                         <Card>
-                                          <Box
+                                          <Box className="mis-row-taluka"
                                             sx={{
-                                              bgcolor: '#F0F2F5',
+                                              bgcolor: 'var(--mis-row-taluka)',
                                               height: 50,
                                             }}
                                           >
@@ -6284,9 +6352,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                       </Grid>
                                       <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                         <Card>
-                                          <Box
+                                          <Box className="mis-row-taluka"
                                             sx={{
-                                              bgcolor: '#F0F2F5',
+                                              bgcolor: 'var(--mis-row-taluka)',
                                               height: 50,
                                             }}
                                           >
@@ -6302,10 +6370,10 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                       </Grid>
                                       <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                         <Card>
-                                          <Box
+                                          <Box className="mis-row-taluka"
                                             sx={{
                                               // bgcolor: '#F0F2F5',
-                                              bgcolor: '#e4f4ff',
+                                              bgcolor: 'var(--mis-row-taluka)',
                                               height: 50,
                                             }}
                                           >
@@ -6319,9 +6387,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                       </Grid>
                                       <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                         <Card>
-                                          <Box
+                                          <Box className="mis-row-taluka"
                                             sx={{
-                                              bgcolor: '#e4f4ff',
+                                              bgcolor: 'var(--mis-row-taluka)',
                                               height: 50,
                                             }}
                                           >
@@ -6357,9 +6425,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                       </Grid>
                                       <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                         <Card>
-                                          <Box
+                                          <Box className="mis-row-taluka"
                                             sx={{
-                                              bgcolor: '#e4f4ff',
+                                              bgcolor: 'var(--mis-row-taluka)',
                                               height: 50,
                                             }}
                                           >
@@ -6380,10 +6448,10 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                       </Grid>
                                       <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                         <Card>
-                                          <Box
+                                          <Box className="mis-row-taluka"
                                             sx={{
                                               // bgcolor: '#F0F2F5',
-                                              bgcolor: '#e4f4ff',
+                                              bgcolor: 'var(--mis-row-taluka)',
                                               height: 50,
                                             }}
                                           >
@@ -6397,10 +6465,10 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                       </Grid>
                                       <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                         <Card>
-                                          <Box
+                                          <Box className="mis-row-taluka"
                                             sx={{
                                               // bgcolor: '#F0F2F5',
-                                              bgcolor: '#e4f4ff',
+                                              bgcolor: 'var(--mis-row-taluka)',
                                               height: 50,
                                             }}
                                           >
@@ -6425,12 +6493,12 @@ export const IntroduceRow = ({ loading, visitData }) => {
                     {/*--- एकूण district tab 4 */}
                     {showDistrict4 === true && r.divisionCode === divisionCodeTab4 && (
                       <div>
-                        <Grid container spacing={1} columns={24}>
+                        <Grid className="mis-total-row" container spacing={1} columns={24}>
                           <Grid item xs={24} sm={24} md={24} lg={2} xl={2}>
                             <Card>
-                              <Box
+                              <Box className="mis-row-district"
                                 sx={{
-                                  bgcolor: '#cce8ff',
+                                  bgcolor: 'var(--mis-row-district)',
                                   height: 50,
                                 }}
                               >
@@ -6445,9 +6513,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                           </Grid>
                           <Grid item xs={24} sm={24} md={24} lg={2} xl={2}>
                             <Card>
-                              <Box
+                              <Box className="mis-row-district"
                                 sx={{
-                                  bgcolor: '#cce8ff',
+                                  bgcolor: 'var(--mis-row-district)',
                                   height: 50,
                                 }}
                               >
@@ -6461,9 +6529,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                           </Grid>
                           <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                             <Card>
-                              <Box
+                              <Box className="mis-row-district"
                                 sx={{
-                                  bgcolor: '#cce8ff',
+                                  bgcolor: 'var(--mis-row-district)',
                                   height: 50,
                                 }}
                               >
@@ -6477,9 +6545,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                           </Grid>
                           <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                             <Card>
-                              <Box
+                              <Box className="mis-row-district"
                                 sx={{
-                                  bgcolor: '#cce8ff',
+                                  bgcolor: 'var(--mis-row-district)',
                                   height: 50,
                                 }}
                               >
@@ -6493,9 +6561,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                           </Grid>
                           <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                             <Card>
-                              <Box
+                              <Box className="mis-row-district"
                                 sx={{
-                                  bgcolor: '#cce8ff',
+                                  bgcolor: 'var(--mis-row-district)',
                                   height: 50,
                                 }}
                               >
@@ -6511,9 +6579,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
 
                           <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                             <Card>
-                              <Box
+                              <Box className="mis-row-district"
                                 sx={{
-                                  bgcolor: '#cce8ff',
+                                  bgcolor: 'var(--mis-row-district)',
                                   height: 50,
                                 }}
                               >
@@ -6532,9 +6600,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                           </Grid>
                           <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                             <Card>
-                              <Box
+                              <Box className="mis-row-district"
                                 sx={{
-                                  bgcolor: '#cce8ff',
+                                  bgcolor: 'var(--mis-row-district)',
                                   height: 50,
                                 }}
                               >
@@ -6551,9 +6619,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                           </Grid>
                           <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                             <Card>
-                              <Box
+                              <Box className="mis-row-district"
                                 sx={{
-                                  bgcolor: '#cce8ff',
+                                  bgcolor: 'var(--mis-row-district)',
                                   height: 50,
                                 }}
                               >
@@ -6578,12 +6646,12 @@ export const IntroduceRow = ({ loading, visitData }) => {
                 );
               })}
             {/*--- एकूण division tab 4 */}
-            <Grid container spacing={1} columns={24} style={{ padding: '2px' }}>
+            <Grid className="mis-total-row" container spacing={1} columns={24} style={{ padding: '2px' }}>
               <Grid item xs={24} sm={24} md={24} lg={2} xl={2}>
                 <Card>
-                  <Box
+                  <Box className="mis-row-division"
                     sx={{
-                      bgcolor: '#91ceff',
+                      bgcolor: 'var(--mis-row-division)',
                       height: 50,
                     }}
                   >
@@ -6598,9 +6666,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
               </Grid>
               <Grid item xs={24} sm={24} md={24} lg={2} xl={2}>
                 <Card>
-                  <Box
+                  <Box className="mis-row-division"
                     sx={{
-                      bgcolor: '#91ceff',
+                      bgcolor: 'var(--mis-row-division)',
                       height: 50,
                     }}
                   >
@@ -6614,9 +6682,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
               </Grid>
               <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                 <Card>
-                  <Box
+                  <Box className="mis-row-division"
                     sx={{
-                      bgcolor: '#91ceff',
+                      bgcolor: 'var(--mis-row-division)',
                       height: 50,
                     }}
                   >
@@ -6630,9 +6698,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
               </Grid>
               <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                 <Card>
-                  <Box
+                  <Box className="mis-row-division"
                     sx={{
-                      bgcolor: '#91ceff',
+                      bgcolor: 'var(--mis-row-division)',
                       height: 50,
                     }}
                   >
@@ -6646,9 +6714,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
               </Grid>
               <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                 <Card>
-                  <Box
+                  <Box className="mis-row-division"
                     sx={{
-                      bgcolor: '#91ceff',
+                      bgcolor: 'var(--mis-row-division)',
                       height: 50,
                     }}
                   >
@@ -6663,9 +6731,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
 
               <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                 <Card>
-                  <Box
+                  <Box className="mis-row-division"
                     sx={{
-                      bgcolor: '#91ceff',
+                      bgcolor: 'var(--mis-row-division)',
                       height: 50,
                     }}
                   >
@@ -6684,9 +6752,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
               </Grid>
               <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                 <Card>
-                  <Box
+                  <Box className="mis-row-division"
                     sx={{
-                      bgcolor: '#91ceff',
+                      bgcolor: 'var(--mis-row-division)',
                       height: 50,
                     }}
                   >
@@ -6700,9 +6768,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
               </Grid>
               <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                 <Card>
-                  <Box
+                  <Box className="mis-row-division"
                     sx={{
-                      bgcolor: '#91ceff',
+                      bgcolor: 'var(--mis-row-division)',
                       height: 50,
                     }}
                   >
@@ -6716,9 +6784,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
               </Grid>
               {/* <Grid item xs={24} sm={24} md={24} lg={2} xl={2}>
                 <Card>
-                  <Box
+                  <Box className="mis-row-division"
                     sx={{
-                      bgcolor: '#91ceff',
+                      bgcolor: 'var(--mis-row-division)',
                       height: 50,
                     }}
                   >
@@ -6732,9 +6800,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
               </Grid> */}
               {/* <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                 <Card>
-                  <Box
+                  <Box className="mis-row-division"
                     sx={{
-                      bgcolor: '#91ceff',
+                      bgcolor: 'var(--mis-row-division)',
                       height: 50,
                     }}
                   >
@@ -6748,9 +6816,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
               </Grid> */}
               {/* <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                 <Card>
-                  <Box
+                  <Box className="mis-row-division"
                     sx={{
-                      bgcolor: '#91ceff',
+                      bgcolor: 'var(--mis-row-division)',
                       height: 50,
                     }}
                   >
@@ -6773,7 +6841,8 @@ export const IntroduceRow = ({ loading, visitData }) => {
             <>
               {/*Current year 2023-2024 */}
               <Paper className={styles.Footercard}>
-                <ExportToExcelVasuli
+                <MisDownloadSlot slot={downloadSlot} show={activeTab === 'tab5'}>
+<ExportToExcelVasuli
                   data={dashBoardDetail2023_2024_MDiv}
                   total={dashBoardCount2023_2024_TD}
                   btnName={'GridDivision'}
@@ -6781,9 +6850,10 @@ export const IntroduceRow = ({ loading, visitData }) => {
                 >
                   <DownloadOutlined />
                 </ExportToExcelVasuli>
+</MisDownloadSlot>
                 {/* <h1>2023-2024 Prev</h1> */}
 
-                <Paper className={styles.Footercard} style={{ height: '800px', overflowY: 'auto' }}>
+                <Paper className={`${styles.Footercard} ${styles.misScroll}`}>
                   {/* Main Grid */}
                   <Grid
                     container
@@ -6811,7 +6881,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 120 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                             {/* विभाग/जिल्हा नाव */}
                             विभाग/जिल्हा
@@ -6829,8 +6899,8 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             component="div"
                             align="center"
                             style={{
-                              backgroundColor: '#002884',
-                              color: '#F0F2F5',
+                              backgroundColor: 'var(--mis-head-bg)',
+                              color: 'var(--mis-head-fg)',
                             }}
                           >
                             {/* जिल्ह्यांची संख्या */}
@@ -6848,7 +6918,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 120 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                             {/* तालुक्यांची संख्या */}
                             तालुके
@@ -6865,7 +6935,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 120 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                             एकूण गावांची संख्या
                           </Typography>
@@ -6881,7 +6951,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 120 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                             {/* एकूण खातेदारांची संख्या */}
                             {/* ग. न . भरलेली माहिती */}
@@ -6899,7 +6969,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 120 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                             गावनमुने पूर्ण भरलेबाबत घोषणा केलेली गाव संख्या
                           </Typography>
@@ -6919,8 +6989,8 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             component="div"
                             align="center"
                             style={{
-                              backgroundColor: '#002884',
-                              color: '#F0F2F5',
+                              backgroundColor: 'var(--mis-head-bg)',
+                              color: 'var(--mis-head-fg)',
                               fontSize: '12px',
                             }}
                           >
@@ -6942,8 +7012,8 @@ export const IntroduceRow = ({ loading, visitData }) => {
                               component="div"
                               align="center"
                               style={{
-                                backgroundColor: '#002884',
-                                color: '#F0F2F5',
+                                backgroundColor: 'var(--mis-head-bg)',
+                                color: 'var(--mis-head-fg)',
                                 fontSize: '12px',
                               }}
                             >
@@ -6960,8 +7030,8 @@ export const IntroduceRow = ({ loading, visitData }) => {
                               component="div"
                               align="center"
                               style={{
-                                backgroundColor: '#002884',
-                                color: '#F0F2F5',
+                                backgroundColor: 'var(--mis-head-bg)',
+                                color: 'var(--mis-head-fg)',
                                 fontSize: '12px',
                               }}
                             >
@@ -6978,8 +7048,8 @@ export const IntroduceRow = ({ loading, visitData }) => {
                               component="div"
                               align="center"
                               style={{
-                                backgroundColor: '#002884',
-                                color: '#F0F2F5',
+                                backgroundColor: 'var(--mis-head-bg)',
+                                color: 'var(--mis-head-fg)',
                                 paddingTop: '20',
                               }}
                             >
@@ -6998,7 +7068,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 120 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                             {/* भाग - १ मधील गावांची संख्या */}
                             {/* 100 % मागणी निश्चिती केलेले गांव संख्या */}
@@ -7017,7 +7087,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 120 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                             १००% वसूली झालेल्या गावांची संख्या
                           </Typography>
@@ -7048,9 +7118,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                               }}
                             >
                               <Card>
-                                <Box
+                                <Box className={`mis-row-division${showDistrict === true && r.divisionCode === divisionCode ? ' mis-open' : ''}`}
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -7105,9 +7175,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             {/* )} */}
                             <Grid item xs={24} sm={24} md={24} lg={2} xl={2}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -7121,9 +7191,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid>
                             <Grid item xs={24} sm={24} md={24} lg={2} xl={2}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -7137,9 +7207,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid>
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -7153,9 +7223,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid>
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -7169,9 +7239,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid>
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -7185,9 +7255,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid>
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -7204,9 +7274,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
 
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -7220,9 +7290,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid>
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -7237,9 +7307,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid>
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -7253,9 +7323,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid>
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -7291,10 +7361,10 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                   >
                                     <Grid item xs={24} sm={24} md={24} lg={2} xl={3}>
                                       <Card>
-                                        <Box
+                                        <Box className={`mis-row-district${showTaluka === true && r.districtCode === districtsCode ? ' mis-open' : ''}`}
                                           sx={{
                                             // bgcolor: '#91ceff',
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
                                         >
@@ -7348,9 +7418,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={2} xl={2}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
@@ -7365,9 +7435,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={2} xl={2}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
@@ -7382,9 +7452,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
@@ -7399,9 +7469,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
@@ -7416,9 +7486,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             // height: 50,
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
@@ -7433,9 +7503,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             // height: 50,
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
@@ -7452,9 +7522,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
 
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
@@ -7469,9 +7539,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
@@ -7488,9 +7558,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
@@ -7505,9 +7575,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
@@ -7545,10 +7615,10 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                           >
                                             <Grid item xs={24} sm={24} md={24} lg={2} xl={3}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
                                                     // bgcolor: '#91ceff',
-                                                    bgcolor: '#F0F2F5',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -7576,9 +7646,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                             </Grid>
                                             <Grid item xs={24} sm={24} md={24} lg={2} xl={2}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
-                                                    bgcolor: '#F0F2F5',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -7593,9 +7663,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                             </Grid>
                                             <Grid item xs={24} sm={24} md={24} lg={2} xl={2}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
-                                                    bgcolor: '#F0F2F5',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -7611,10 +7681,10 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                             </Grid>
                                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
                                                     // bgcolor: '#F0F2F5',
-                                                    bgcolor: '#e4f4ff',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -7628,9 +7698,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                             </Grid>
                                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
-                                                    bgcolor: '#e4f4ff',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -7660,9 +7730,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                             </Grid>
                                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
-                                                    bgcolor: '#e4f4ff',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -7691,9 +7761,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                             </Grid>
                                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
-                                                    bgcolor: '#e4f4ff',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -7725,9 +7795,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                             {/* 7777 */}
                                             <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
-                                                    bgcolor: '#e4f4ff',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -7755,9 +7825,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                             </Grid>
                                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
-                                                    bgcolor: '#e4f4ff',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -7776,9 +7846,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                             </Grid>
                                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
-                                                    bgcolor: '#e4f4ff',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -7806,9 +7876,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                             </Grid>
                                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
-                                                    bgcolor: '#e4f4ff',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -7847,12 +7917,12 @@ export const IntroduceRow = ({ loading, visitData }) => {
                           {/* District एकूण */}
                           {showDistrict === true && r.divisionCode === divisionCode && (
                             <div>
-                              <Grid container spacing={1} columns={24}>
+                              <Grid className="mis-total-row" container spacing={1} columns={24}>
                                 <Grid item xs={24} sm={24} md={24} lg={2} xl={3}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -7867,9 +7937,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                 </Grid>
                                 <Grid item xs={24} sm={24} md={24} lg={2} xl={2}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -7885,9 +7955,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                 </Grid>
                                 <Grid item xs={24} sm={24} md={24} lg={2} xl={2}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -7903,9 +7973,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                 </Grid>
                                 <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -7922,9 +7992,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                 </Grid>
                                 <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -7941,9 +8011,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                 </Grid>
                                 <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -7962,9 +8032,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                 </Grid>
                                 <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -7982,9 +8052,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
 
                                 <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -8003,9 +8073,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                 </Grid>
                                 <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -8024,9 +8094,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                 </Grid>
                                 <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -8045,9 +8115,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                 </Grid>
                                 <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -8072,12 +8142,12 @@ export const IntroduceRow = ({ loading, visitData }) => {
                     })}
 
                   {/* Division एकूण */}
-                  <Grid container spacing={1} columns={24} style={{ padding: '2px' }}>
+                  <Grid className="mis-total-row" container spacing={1} columns={24} style={{ padding: '2px' }}>
                     <Grid item xs={24} sm={24} md={24} lg={2} xl={3}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -8092,9 +8162,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                     </Grid>
                     <Grid item xs={24} sm={24} md={24} lg={2} xl={2}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -8108,9 +8178,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                     </Grid>
                     <Grid item xs={24} sm={24} md={24} lg={2} xl={2}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -8124,9 +8194,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                     </Grid>
                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -8141,9 +8211,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
 
                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -8159,9 +8229,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                     {/* New variable Mapped */}
                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -8175,9 +8245,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                     </Grid>
                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -8192,9 +8262,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                     </Grid>
                     {/* <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -8208,9 +8278,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                     </Grid> */}
                     <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -8224,9 +8294,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                     </Grid>
                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -8245,9 +8315,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                     </Grid>
                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -8261,9 +8331,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                     </Grid>
                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -8290,7 +8360,8 @@ export const IntroduceRow = ({ loading, visitData }) => {
                   <DownloadOutlined />
                 </ExportToExcel> */}
 
-                <ExportToExcelVasuli
+                <MisDownloadSlot slot={downloadSlot} show={activeTab === 'tab5'}>
+<ExportToExcelVasuli
                   data={dashBoardDetail}
                   total={dashBoardCount}
                   btnName={'GridDivision'}
@@ -8298,9 +8369,10 @@ export const IntroduceRow = ({ loading, visitData }) => {
                 >
                   <DownloadOutlined />
                 </ExportToExcelVasuli>
+</MisDownloadSlot>
 
                 {/* saurav main reporta */}
-                <Paper className={styles.Footercard} style={{ height: '800px', overflowY: 'auto' }}>
+                <Paper className={`${styles.Footercard} ${styles.misScroll}`}>
                   {/* Main Grid */}
                   <Grid
                     container
@@ -8328,7 +8400,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 120 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                             {/* विभाग/जिल्हा नाव */}
                             विभाग/जिल्हा
@@ -8346,8 +8418,8 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             component="div"
                             align="center"
                             style={{
-                              backgroundColor: '#002884',
-                              color: '#F0F2F5',
+                              backgroundColor: 'var(--mis-head-bg)',
+                              color: 'var(--mis-head-fg)',
                             }}
                           >
                             {/* जिल्ह्यांची संख्या */}
@@ -8365,7 +8437,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 120 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                             {/* तालुक्यांची संख्या */}
                             तालुके
@@ -8382,7 +8454,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 120 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                             एकूण गावांची संख्या
                           </Typography>
@@ -8399,7 +8471,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 120 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                         
                             गांव नमुन्या मध्ये केलेल्या एकूण नोंदीची संख्या
@@ -8416,7 +8488,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 120 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                             गावनमुने पूर्ण भरलेबाबत घोषणा केलेली गाव संख्या
                           </Typography>
@@ -8432,7 +8504,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 70 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                            
                             १००% मागणी निश्चिती केलेली गांव संख्या
@@ -8452,8 +8524,8 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             component="div"
                             align="center"
                             style={{
-                              backgroundColor: '#002884',
-                              color: '#F0F2F5',
+                              backgroundColor: 'var(--mis-head-bg)',
+                              color: 'var(--mis-head-fg)',
                               fontSize: '14px',
                             }}
                           >
@@ -8475,8 +8547,8 @@ export const IntroduceRow = ({ loading, visitData }) => {
                               component="div"
                               align="center"
                               style={{
-                                backgroundColor: '#002884',
-                                color: '#F0F2F5',
+                                backgroundColor: 'var(--mis-head-bg)',
+                                color: 'var(--mis-head-fg)',
                                 fontSize: '14px',
                               }}
                             >
@@ -8493,8 +8565,8 @@ export const IntroduceRow = ({ loading, visitData }) => {
                               component="div"
                               align="center"
                               style={{
-                                backgroundColor: '#002884',
-                                color: '#F0F2F5',
+                                backgroundColor: 'var(--mis-head-bg)',
+                                color: 'var(--mis-head-fg)',
                                 fontSize: '14px',
                               }}
                             >
@@ -8511,8 +8583,8 @@ export const IntroduceRow = ({ loading, visitData }) => {
                               component="div"
                               align="center"
                               style={{
-                                backgroundColor: '#002884',
-                                color: '#F0F2F5',
+                                backgroundColor: 'var(--mis-head-bg)',
+                                color: 'var(--mis-head-fg)',
                                 paddingTop: '20',
                                 fontSize: '14px',
                               }}
@@ -8532,8 +8604,8 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             component="div"
                             align="center"
                             style={{
-                              backgroundColor: '#002884',
-                              color: '#F0F2F5',
+                              backgroundColor: 'var(--mis-head-bg)',
+                              color: 'var(--mis-head-fg)',
                               fontSize: '14px',
                             }}
                           >
@@ -8555,8 +8627,8 @@ export const IntroduceRow = ({ loading, visitData }) => {
                               component="div"
                               align="center"
                               style={{
-                                backgroundColor: '#002884',
-                                color: '#F0F2F5',
+                                backgroundColor: 'var(--mis-head-bg)',
+                                color: 'var(--mis-head-fg)',
                                 fontSize: '14px',
                               }}
                             >
@@ -8573,8 +8645,8 @@ export const IntroduceRow = ({ loading, visitData }) => {
                               component="div"
                               align="center"
                               style={{
-                                backgroundColor: '#002884',
-                                color: '#F0F2F5',
+                                backgroundColor: 'var(--mis-head-bg)',
+                                color: 'var(--mis-head-fg)',
                                 fontSize: '14px',
                               }}
                             >
@@ -8591,8 +8663,8 @@ export const IntroduceRow = ({ loading, visitData }) => {
                               component="div"
                               align="center"
                               style={{
-                                backgroundColor: '#002884',
-                                color: '#F0F2F5',
+                                backgroundColor: 'var(--mis-head-bg)',
+                                color: 'var(--mis-head-fg)',
                                 paddingTop: '20',
                                 fontSize: '14px',
                               }}
@@ -8611,7 +8683,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 120 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                             टक्केवारी ( % )
                           </Typography>
@@ -8628,8 +8700,8 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             component="div"
                             align="center"
                             style={{
-                              backgroundColor: '#002884',
-                              color: '#F0F2F5',
+                              backgroundColor: 'var(--mis-head-bg)',
+                              color: 'var(--mis-head-fg)',
                               fontSize: '12px',
                             }}
                           >
@@ -8648,7 +8720,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 120 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                             १००% मागणी निश्चिती न करता वसूली सुरू केलेल्या गावांची संख्या
                           </Typography>
@@ -8664,7 +8736,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 120 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                             <p>एकुण</p>
                           </Typography>
@@ -8694,9 +8766,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                               }}
                             >
                               <Card>
-                                <Box
+                                <Box className={`mis-row-division${showDistrict === true && r.divisionCode === divisionCode ? ' mis-open' : ''}`}
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -8764,9 +8836,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             {/* )} */}
                             <Grid item xs={24} sm={24} md={24} lg={2} xl={1}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -8780,9 +8852,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid>
                             <Grid item xs={24} sm={24} md={24} lg={2} xl={2}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -8796,9 +8868,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid>
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -8812,9 +8884,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid>
                             {/* <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -8828,9 +8900,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid> */}
                             {/* <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -8844,9 +8916,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid> */}
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -8865,9 +8937,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
 
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -8881,9 +8953,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid>
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -8900,9 +8972,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid>
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -8919,9 +8991,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
 
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -8935,9 +9007,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid>
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -8954,9 +9026,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid>
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -8992,10 +9064,10 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                   >
                                     <Grid item xs={24} sm={24} md={24} lg={2} xl={3}>
                                       <Card>
-                                        <Box
+                                        <Box className={`mis-row-district${showTaluka === true && r.districtCode === districtsCode ? ' mis-open' : ''}`}
                                           sx={{
                                             // bgcolor: '#91ceff',
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
                                         >
@@ -9070,9 +9142,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={2} xl={1}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
@@ -9087,9 +9159,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={2} xl={2}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
@@ -9104,9 +9176,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
@@ -9122,9 +9194,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
 
                                     {/* <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
@@ -9139,9 +9211,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid> */}
                                     {/* <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             // height: 50,
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
@@ -9156,9 +9228,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid> */}
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             // height: 50,
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
@@ -9175,9 +9247,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
 
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
@@ -9192,9 +9264,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
@@ -9215,9 +9287,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
 
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             // height: 50,
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
@@ -9234,9 +9306,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
 
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
@@ -9251,9 +9323,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.districtName?.length >= 11 ? 60 : 50,
                                           }}
@@ -9273,9 +9345,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-division"
                                           sx={{
-                                            bgcolor: '#91ceff',
+                                            bgcolor: 'var(--mis-row-division)',
                                             height: 50,
                                           }}
                                         >
@@ -9312,10 +9384,10 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                           >
                                             <Grid item xs={24} sm={24} md={24} lg={2} xl={3}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
                                                     // bgcolor: '#91ceff',
-                                                    bgcolor: '#F0F2F5',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -9348,9 +9420,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                             </Grid>
                                             <Grid item xs={24} sm={24} md={24} lg={2} xl={1}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
-                                                    bgcolor: '#F0F2F5',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -9365,9 +9437,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                             </Grid>
                                             <Grid item xs={24} sm={24} md={24} lg={2} xl={2}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
-                                                    bgcolor: '#F0F2F5',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -9383,10 +9455,10 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                             </Grid>
                                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
                                                     // bgcolor: '#F0F2F5',
-                                                    bgcolor: '#e4f4ff',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -9414,9 +9486,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                             </Grid>
                                             {/* <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
-                                                    bgcolor: '#e4f4ff',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -9443,9 +9515,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                             </Grid> */}
                                             {/* <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
-                                                    bgcolor: '#e4f4ff',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -9473,9 +9545,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                             </Grid> */}
                                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
-                                                    bgcolor: '#e4f4ff',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -9505,9 +9577,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                             </Grid>
                                             {/* <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
-                                                    bgcolor: '#e4f4ff',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -9537,9 +9609,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                             {/* 7777 */}
                                             <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
-                                                    bgcolor: '#e4f4ff',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -9567,9 +9639,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                             </Grid>
                                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
-                                                    bgcolor: '#e4f4ff',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -9600,9 +9672,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
 
                                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
-                                                    bgcolor: '#e4f4ff',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -9632,9 +9704,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                             </Grid>
                                             {/* <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
-                                                    bgcolor: '#e4f4ff',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -9664,9 +9736,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                             {/* 7777 */}
                                             <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
-                                                    bgcolor: '#e4f4ff',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -9696,9 +9768,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                             </Grid>
                                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-taluka"
                                                   sx={{
-                                                    bgcolor: '#e4f4ff',
+                                                    bgcolor: 'var(--mis-row-taluka)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -9729,9 +9801,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                             </Grid>
                                             <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                               <Card>
-                                                <Box
+                                                <Box className="mis-row-division"
                                                   sx={{
-                                                    bgcolor: '#91ceff',
+                                                    bgcolor: 'var(--mis-row-division)',
                                                     height: 50,
                                                   }}
                                                 >
@@ -9758,12 +9830,12 @@ export const IntroduceRow = ({ loading, visitData }) => {
                           {/* District एकूण */}
                           {showDistrict === true && r.divisionCode === divisionCode && (
                             <div>
-                              <Grid container spacing={1} columns={24}>
+                              <Grid className="mis-total-row" container spacing={1} columns={24}>
                                 <Grid item xs={24} sm={24} md={24} lg={2} xl={3}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -9778,9 +9850,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                 </Grid>
                                 <Grid item xs={24} sm={24} md={24} lg={2} xl={1}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -9794,9 +9866,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                 </Grid>
                                 <Grid item xs={24} sm={24} md={24} lg={2} xl={2}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -9810,9 +9882,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                 </Grid>
                                 <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -9827,9 +9899,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
 
                                 {/* <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -9843,9 +9915,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                 </Grid> */}
                                 {/* <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -9859,9 +9931,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                 </Grid> */}
                                 <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -9877,9 +9949,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
 
                                 <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -9896,9 +9968,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                 </Grid>
                                 <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -9918,9 +9990,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                 </Grid>
                                 <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -9936,9 +10008,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
 
                                 <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -9955,9 +10027,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                 </Grid>
                                 <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-district"
                                       sx={{
-                                        bgcolor: '#cce8ff',
+                                        bgcolor: 'var(--mis-row-district)',
                                         height: 50,
                                       }}
                                     >
@@ -9977,9 +10049,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                 </Grid>
                                 <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                                   <Card>
-                                    <Box
+                                    <Box className="mis-row-division"
                                       sx={{
-                                        bgcolor: '#91ceff',
+                                        bgcolor: 'var(--mis-row-division)',
                                         height: 50,
                                       }}
                                     >
@@ -10002,12 +10074,12 @@ export const IntroduceRow = ({ loading, visitData }) => {
                     })}
 
                   {/* Division एकूण */}
-                  <Grid container spacing={1} columns={24} style={{ padding: '2px' }}>
+                  <Grid className="mis-total-row" container spacing={1} columns={24} style={{ padding: '2px' }}>
                     <Grid item xs={24} sm={24} md={24} lg={2} xl={3}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -10022,9 +10094,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                     </Grid>
                     <Grid item xs={24} sm={24} md={24} lg={2} xl={1}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -10038,9 +10110,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                     </Grid>
                     <Grid item xs={24} sm={24} md={24} lg={2} xl={2}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -10054,9 +10126,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                     </Grid>
                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -10071,9 +10143,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
 
                     {/* <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -10089,9 +10161,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                     {/* New variable Mapped */}
                     {/* <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -10105,9 +10177,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                     </Grid> */}
                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -10123,9 +10195,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
 
                     <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -10139,9 +10211,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                     </Grid>
                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -10162,9 +10234,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
 
                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -10180,9 +10252,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
 
                     <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -10196,9 +10268,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                     </Grid>
                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -10220,9 +10292,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
 
                     <Grid item xs={24} sm={24} md={24} lg={3} xl={2}>
                       <Card>
-                        <Box
+                        <Box className="mis-row-division"
                           sx={{
-                            bgcolor: '#91ceff',
+                            bgcolor: 'var(--mis-row-division)',
                             height: 50,
                           }}
                         >
@@ -10262,7 +10334,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
           {showStaticDashboard == true && (
             <>
               <Paper className={styles.Footercard}>
-                <Paper className={styles.Footercard} style={{ height: '800px', overflowY: 'auto' }}>
+                <Paper className={`${styles.Footercard} ${styles.misScroll}`}>
                   {/* Main Grid */}
                   <Grid
                     container
@@ -10290,7 +10362,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 70 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                             विभाग/जिल्हा नाव
                           </Typography>
@@ -10307,8 +10379,8 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             component="div"
                             align="center"
                             style={{
-                              backgroundColor: '#002884',
-                              color: '#F0F2F5',
+                              backgroundColor: 'var(--mis-head-bg)',
+                              color: 'var(--mis-head-fg)',
                             }}
                           >
                             जिल्ह्यांची
@@ -10325,7 +10397,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 70 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                             तालुक्यांची संख्या
                           </Typography>
@@ -10341,7 +10413,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 70 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                             एकूण गावांची संख्या
                           </Typography>
@@ -10358,7 +10430,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 70 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                             भाग - १ मधील गावांची संख्या
                           </Typography>
@@ -10374,7 +10446,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 70 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                             लॉगिन गावांची संख्या
                           </Typography>
@@ -10390,7 +10462,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 70 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                             वसुली करणाऱ्या गावांची माहिती
                           </Typography>
@@ -10406,7 +10478,7 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             sx={{ height: 70 }}
                             component="div"
                             align="center"
-                            style={{ backgroundColor: '#002884', color: '#F0F2F5' }}
+                            style={{ backgroundColor: 'var(--mis-head-bg)', color: 'var(--mis-head-fg)' }}
                           >
                             एकूण भरलेली माहिती
                           </Typography>
@@ -10437,9 +10509,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                               }}
                             >
                               <Card>
-                                <Box
+                                <Box className={`mis-row-division${showDistrictforStaticDashboard === true && r.sequence == sequenceA ? ' mis-open' : ''}`}
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -10481,9 +10553,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             {/* )} */}
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -10497,9 +10569,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid>
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -10513,9 +10585,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid>
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -10529,9 +10601,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid>
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -10545,9 +10617,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid>
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -10561,9 +10633,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid>
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -10577,9 +10649,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                             </Grid>
                             <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                               <Card>
-                                <Box
+                                <Box className="mis-row-division"
                                   sx={{
-                                    bgcolor: '#91ceff',
+                                    bgcolor: 'var(--mis-row-division)',
                                     height: 50,
                                   }}
                                 >
@@ -10615,9 +10687,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                   >
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.vibhagjillaha1d?.length >= 11 ? 60 : 50,
                                           }}
@@ -10632,9 +10704,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.vibhagjillaha1d?.length >= 11 ? 60 : 50,
                                           }}
@@ -10649,9 +10721,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.vibhagjillaha1d?.length >= 11 ? 60 : 50,
                                           }}
@@ -10666,9 +10738,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.vibhagjillaha1d?.length >= 11 ? 60 : 50,
                                           }}
@@ -10683,9 +10755,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             // height: 50,
                                             height: r.vibhagjillaha1d?.length >= 11 ? 60 : 50,
                                           }}
@@ -10700,9 +10772,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.vibhagjillaha1d?.length >= 11 ? 60 : 50,
                                           }}
@@ -10717,9 +10789,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.vibhagjillaha1d?.length >= 11 ? 60 : 50,
                                           }}
@@ -10734,9 +10806,9 @@ export const IntroduceRow = ({ loading, visitData }) => {
                                     </Grid>
                                     <Grid item xs={24} sm={24} md={24} lg={3} xl={3}>
                                       <Card>
-                                        <Box
+                                        <Box className="mis-row-district"
                                           sx={{
-                                            bgcolor: '#cce8ff',
+                                            bgcolor: 'var(--mis-row-district)',
                                             //height: 50,
                                             height: r.vibhagjillaha1d?.length >= 11 ? 60 : 50,
                                           }}
