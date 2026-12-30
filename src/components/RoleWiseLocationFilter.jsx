@@ -901,6 +901,8 @@ console.log(villageOptions,"sajjaObjsajjaObj")
           ccode: trimStr(v.value),
           circleCode: trimStr(v.circleCode || circleCode),
           sajjaCode: trimStr(v.sajjaCode || selSajja),
+          sajjaName: trimStr(v.sajjaName),
+          villageName: trimStr(v.villageName || v.label),
         }))
         .filter((v) => v.ccode),
       sajja: selSajja,

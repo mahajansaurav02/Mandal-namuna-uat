@@ -83,43 +83,91 @@ const messageRowStyle = { textAlign: 'center', padding: '20px' }
 
 const MandalNamuna6b = () => {
   /* ---------------- Selection from RoleWiseLocationFilter ---------------- */
-  const [selection, setSelection] = useState({ village: '', villageName: '', circleName: '' })
+  const [selection, setSelection] = useState({
+    village: '',
+    villageName: '',
+    villageCodes: [],
+    sajja: '',
+    sajjaName: '',
+    districtCode: '',
+    districtName: '',
+    talukaCode: '',
+    talukaName: '',
+    circleCode: '',
+    circleName: '',
+  })
 
   /* ---------------- Report data ---------------- */
   const [reportData, setReportData] = useState([])
   const [loading, setLoading] = useState(false)
   const [fetched, setFetched] = useState(false)
-  const latestVillage = useRef('')
+  const latestLocation = useRef('')
 
   /* ---------------- Role-wise columns ---------------- */
   const roleLevel = useMemo(() => getRoleLevel(), [])
   const visibleLocCols = useMemo(() => getLocationColumns(roleLevel), [roleLevel])
   const totalColumns = 1 + visibleLocCols.length + FORM_COLUMNS.length
 
-  // Clear old rows whenever the village changes (data is loaded only on button click)
+  // Clear old rows whenever the selected location changes.
   useEffect(() => {
-    latestVillage.current = selection.village
+    latestLocation.current = JSON.stringify([
+      selection.districtCode,
+      selection.talukaCode,
+      selection.circleCode,
+      selection.sajja,
+      selection.village,
+    ])
     setReportData([])
     setFetched(false)
-  }, [selection.village])
+  }, [
+    selection.districtCode,
+    selection.talukaCode,
+    selection.circleCode,
+    selection.sajja,
+    selection.village,
+  ])
 
   /* ---------------- Fetch on "डेटा मिळवा" ---------------- */
   const fetchReport = async () => {
-    if (!selection.village) {
-      warningToast('कृपया गाव निवडा')
+    const districtCode = String(
+      selection.districtCode || localStorage.getItem('districtCode') || '',
+    )
+    const talukaCode = String(selection.talukaCode || localStorage.getItem('talukaCode') || '')
+    const requestedLocation = JSON.stringify([
+      selection.districtCode,
+      selection.talukaCode,
+      selection.circleCode,
+      selection.sajja,
+      selection.village,
+    ])
+    let requestBody
+
+    if (selection.villageCodes?.length) {
+      const ccodes = selection.villageCodes
+        .map((village) => String(village.ccode || '').trim())
+        .filter(Boolean)
+        .map((ccode) => ({ ccode }))
+
+      if (ccodes.length === 0) {
+        warningToast('निवडलेल्या ठिकाणासाठी गावांची यादी उपलब्ध नाही')
+        return
+      }
+      requestBody = { ccodes }
+    } else if (!selection.circleCode && districtCode && talukaCode) {
+      requestBody = { districtCode, talukaCode }
+    } else {
+      warningToast('कृपया तालुका किंवा गाव निवडा')
       return
     }
 
-    const requestedVillage = selection.village
     setLoading(true)
     try {
-      const districtCode = selection.districtCode || localStorage.getItem('districtCode') || ''
-      const talukaCode = selection.talukaCode || localStorage.getItem('talukaCode') || ''
-      const url = `${URLS.BaseURL}/form1c/getForm1CReport?districtCode=${districtCode}&talukaCode=${talukaCode}&cCode=${requestedVillage}`
-
-      const res = await api.get(url)
-      // Ignore the response if the user switched village meanwhile
-      if (latestVillage.current !== requestedVillage) return
+      const url = `${URLS.BaseURL}/form1c/getForm1CReportByTalukaOrCCodes`
+      const res = await api.post(url, requestBody, {
+        headers: { 'Content-Type': 'application/json' },
+      })
+      // Ignore results from a request for a location that has since changed.
+      if (latestLocation.current !== requestedLocation) return
 
       const rows = res.data?.form1CData || []
       setReportData(
@@ -152,9 +200,9 @@ const MandalNamuna6b = () => {
 
       setFetched(true)
       if (rows.length > 0) successToast('Records Fetched!!')
-      else infoToast('सदर गाव नमुना निरंक आहे.')
+      else infoToast('निवडलेल्या ठिकाणासाठी डेटा उपलब्ध नाही')
     } catch (err) {
-      console.error('getForm1CReport error:', err)
+      console.error('getForm1CReportByTalukaOrCCodes error:', err)
       errorToast(err?.response?.data?.message || 'डेटा मिळवताना त्रुटी आली')
       setReportData([])
     } finally {
@@ -201,9 +249,9 @@ const MandalNamuna6b = () => {
       return (
         <tr>
           <td colSpan={totalColumns} style={messageRowStyle}>
-            {selection.village
-              ? 'डेटा पाहण्यासाठी "डेटा मिळवा" बटण दाबा'
-              : 'कृपया गाव निवडा व "डेटा मिळवा" बटण दाबा'}
+            {!selection.circleCode && !(selection.districtCode && selection.talukaCode)
+              ? 'कृपया तालुका किंवा गाव निवडा'
+              : 'डेटा पाहण्यासाठी "डेटा मिळवा" बटण दाबा'}
           </td>
         </tr>
       )
@@ -212,7 +260,7 @@ const MandalNamuna6b = () => {
       return (
         <tr>
           <td colSpan={totalColumns} style={messageRowStyle}>
-            सदर गाव नमुना निरंक आहे.
+            निवडलेल्या ठिकाणासाठी डेटा उपलब्ध नाही
           </td>
         </tr>
       )
@@ -260,7 +308,16 @@ const MandalNamuna6b = () => {
 
       {/* Reusable role-wise location filter (Form 1C has no revenue year) */}
       <RoleWiseLocationFilter onChange={setSelection} roleLevel={roleLevel} showRevenueYear={false}>
-        <button className="mr-btn-primary" onClick={fetchReport} disabled={loading}>
+        <button
+          className="mr-btn-primary"
+          onClick={fetchReport}
+          disabled={
+            loading ||
+            (selection.circleCode
+              ? !selection.villageCodes?.length
+              : !(selection.districtCode && selection.talukaCode))
+          }
+        >
           {loading ? 'लोड होत आहे…' : 'डेटा मिळवा'}
         </button>
       </RoleWiseLocationFilter>

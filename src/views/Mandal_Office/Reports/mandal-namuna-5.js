@@ -30,11 +30,11 @@ const FORM_COLUMNS = [
   { key: 'classes', excelLabel: 'इनाम वर्ग' },
   { key: 'kindAndHowLongContinuable', excelLabel: 'प्रकार आणि किती काळ चालू रहावयाची' },
   { key: 'runningNoEachClass', excelLabel: 'प्रत्येक वर्गातील चालु क्रमांक' },
-  {
-    key: 'noInRegisterOfLands',
-    excelLabel:
-      'दुमाला जमिनीच्या नोंदवहीतील (ॲलिनेशन रजिस्टर) क्रमांक,धारणाप्रकार आणि निर्णय असल्यास',
-  },
+  // {
+  //   key: 'noInRegisterOfLands',
+  //   excelLabel:
+  //     'दुमाला जमिनीच्या नोंदवहीतील (ॲलिनेशन रजिस्टर) क्रमांक,धारणाप्रकार आणि निर्णय असल्यास',
+  // },
   { key: 'sanadNo', excelLabel: 'सनद क्र.' },
   { key: 'surveyNumber', excelLabel: 'भूमापन क्रमांक आणि हिस्सा क्रमांक' },
   { key: 'netCultiAreaH', excelLabel: 'लागवडक्षम क्षेत्र (हे.आर.चौमी)', area: true },
@@ -47,11 +47,69 @@ const FORM_COLUMNS = [
   { key: 'rate', excelLabel: 'जमाबंदी - दर' },
   { key: 'echAssessment', excelLabel: 'जमाबंदी - आकारणी (रु.पैसे)' },
   { key: 'total', excelLabel: 'एकूण' },
-  { key: 'netPending', excelLabel: 'दुमालादाराकडील शिल्लक किंवा नुकसान' },
+  // { key: 'netPending', excelLabel: 'दुमालादाराकडील शिल्लक किंवा नुकसान' },
   { key: 'remarks', excelLabel: 'शेरा' },
 ]
 
 const cellValue = (row, col) => (col.area ? formatArea(row[col.key]) : show(row[col.key]))
+
+const SUM_FIELDS = [
+  'netCultiAreaH',
+  'potKharabArea',
+  'totalArea',
+  'assessment',
+  'naAreaH',
+  'naAssessment',
+  'juniSalami',
+  'echAssessment',
+  'total',
+  'netPending',
+]
+
+const getVillageCode = (row) =>
+  String(row.ccode ?? row.cCode ?? row.villageCode ?? row.village_code ?? '').trim()
+
+const isBlankSummaryValue = (value) =>
+  isEmpty(value) || String(value).trim() === '-'
+
+export const aggregateForm3RowsBySajja = (rows, villageMetadata) => {
+  const groups = new Map()
+
+  rows.forEach((row, index) => {
+    const village = villageMetadata.get(getVillageCode(row))
+    const sajjaCode = String(row.sajjaCode || row.sajja_code || village?.sajjaCode || '').trim()
+    const sajjaName = String(
+      row.sajjaName || row.sajja_name || village?.sajjaName || sajjaCode,
+    ).trim()
+    const groupKey = sajjaCode || sajjaName || getVillageCode(row) || `row-${index}`
+
+    if (!groups.has(groupKey)) {
+      groups.set(groupKey, { sajjaName, rows: [] })
+    }
+    groups.get(groupKey).rows.push(row)
+  })
+
+  return Array.from(groups.values()).map((group) => {
+    const aggregated = { ...group.rows[0], sajjaName: group.sajjaName, villageName: '' }
+
+    FORM_COLUMNS.forEach(({ key }) => {
+      const values = group.rows.map((row) => row[key]).filter((value) => !isBlankSummaryValue(value))
+
+      if (SUM_FIELDS.includes(key)) {
+        const numbers = values.map((value) => Number(String(value).replace(/,/g, '').trim()))
+        if (numbers.some((value) => !Number.isFinite(value))) {
+          throw new Error(`Invalid numeric value in Form 3 summary field "${key}"`)
+        }
+        aggregated[key] = numbers.reduce((sum, value) => sum + value, 0)
+      } else {
+        const uniqueValues = [...new Set(values.map((value) => String(value)))]
+        aggregated[key] = uniqueValues.length === 1 ? uniqueValues[0] : ''
+      }
+    })
+
+    return aggregated
+  })
+}
 
 const groupHeaderStyle = { textAlign: 'center', borderBottom: '1px solid var(--mr-border)' }
 const subHeaderStyle = { fontSize: '0.75rem' }
@@ -130,8 +188,8 @@ const MandalNamuna5 = () => {
         })
         const url = `${URLS.BaseURL}/form3/getForm3Report?${query.toString()}`
         res = await api.get(url)
+
       } else {
-              console.log('fetchReport: ccodePayload', selection)
 
         const ccodePayload = (selection.villageCodes || [])
           .map((village) => String(village.ccode || '').trim())
@@ -147,6 +205,7 @@ const MandalNamuna5 = () => {
           headers: { 'Content-Type': 'application/json' },
         })
       }
+       console.log('fetchReport: ccodePayload', res)
 
       // Ignore results from a request for a location that has since changed.
       if (latestLocation.current !== requestedLocation) return
@@ -155,16 +214,41 @@ const MandalNamuna5 = () => {
       const locationFields = Object.fromEntries(
         LOCATION_COLUMNS.map((c) => [c.key, selection[c.key] || '']),
       )
-      const rows = res.data?.form3Data || []
+      console.log('fetchReport: locationFields', res.data)
+      const rows =selection.village ? res.data?.form3Data || [] : res.data || []
+      const villageMetadata = new Map(
+        (selection.villageCodes || []).map((village) => [String(village.ccode), village]),
+      )
+      const displayRows = selection.village
+        ? rows.map((row) => ({ ...row, ...locationFields }))
+        : selection.sajja
+        ? rows.map((row) => {
+            const village = villageMetadata.get(getVillageCode(row))
+            return {
+              ...row,
+              ...locationFields,
+              sajjaName: village?.sajjaName || row.sajjaName || row.sajja_name || selection.sajjaName,
+              villageName: village?.villageName || row.villageName || row.village_name || '',
+            }
+          })
+        : aggregateForm3RowsBySajja(rows, villageMetadata).map((row) => ({
+            ...row,
+            ...locationFields,
+            sajjaName: row.sajjaName || selection.sajjaName,
+            villageName: '',
+          }))
       setReportData(
-        rows.map((r, i) => ({
+        displayRows.map((r, i) => ({
           id: r.id ?? i + 1,
           srNo: i + 1,
-          // Location columns = values selected in the dropdowns
-          ...locationFields,
+          // Summary rows use their actual sazza/village; detail rows retain selection labels.
+          ...r,
           // Form 3 fields
-          surveyNumber:
-            r.hissaNo == null || String(r.hissaNo).trim() === '' ? r.pin : r.pin + '/' + r.hissaNo,
+          surveyNumber: !selection.village && !selection.sajja
+            ? ''
+            : r.hissaNo == null || String(r.hissaNo).trim() === ''
+              ? r.pin
+              : r.pin + '/' + r.hissaNo,
           hissaNo: r.hissaNo,
           classes: r.classes,
           kindAndHowLongContinuable: r.kindAndHowLongContinuable,
@@ -289,10 +373,7 @@ const MandalNamuna5 = () => {
                   <th rowSpan="3">इनाम वर्ग</th>
                   <th rowSpan="3">प्रकार आणि किती काळ चालू रहावयाची</th>
                   <th rowSpan="3">प्रत्येक वर्गातील चालु क्रमांक</th>
-                  <th rowSpan="3">
-                    दुमाला जमिनीच्या नोंदवहीतील (ॲलिनेशन रजिस्टर) क्रमांक,धारणाप्रकार आणि निर्णय
-                    असल्यास
-                  </th>
+                 
                   <th rowSpan="3">सनद क्र.</th>
                   <th rowSpan="3">भूमापन क्रमांक आणि हिस्सा क्रमांक</th>
                   <th colSpan="3" style={groupHeaderStyle}>
@@ -305,7 +386,6 @@ const MandalNamuna5 = () => {
                     शासनाला येणे असलेली रक्कम
                   </th>
                   <th rowSpan="3">एकूण</th>
-                  <th rowSpan="3">दुमालादाराकडील शिल्लक किंवा नुकसान</th>
                   <th rowSpan="3">शेरा</th>
                 </tr>
 
