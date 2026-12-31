@@ -51,7 +51,12 @@ const FORM_COLUMNS = [
   { key: 'remarks', excelLabel: 'शेरा' },
 ]
 
-const cellValue = (row, col) => (col.area ? formatArea(row[col.key]) : show(row[col.key]))
+const cellValue = (row, col) =>
+  col.area
+    ? row.areaValuesAreDecimal
+      ? show(row[col.key])
+      : formatArea(row[col.key])
+    : show(row[col.key])
 
 const SUM_FIELDS = [
   'netCultiAreaH',
@@ -111,6 +116,28 @@ export const aggregateForm3RowsBySajja = (rows, villageMetadata) => {
   })
 }
 
+export const mapForm3TalukaMandalRows = (responseData) => {
+  if (!Array.isArray(responseData)) return []
+
+  return responseData
+    .flatMap((taluka) => (Array.isArray(taluka?.mandalList) ? taluka.mandalList : []))
+    .map((mandal) => ({
+      ...mandal,
+      circleName: mandal.circleName || mandal.mandalName || mandal.circleCode || '',
+      sajjaName: mandal.sajjaCount,
+      villageName: mandal.villageCount,
+      surveyNumber: mandal.pinCount,
+      netCultiAreaH: mandal.totalCultivableArea,
+      potKharabArea: mandal.totalPotkharabArea,
+      totalArea: mandal.totalArea,
+      areaValuesAreDecimal: true,
+      juniSalami: mandal.totalJuniSalami,
+      echAssessment: mandal.totalEchAssessment,
+      total: mandal.total,
+      netPending: mandal.totalNetPending,
+    }))
+}
+
 const groupHeaderStyle = { textAlign: 'center', borderBottom: '1px solid var(--mr-border)' }
 const subHeaderStyle = { fontSize: '0.75rem' }
 
@@ -129,6 +156,7 @@ const MandalNamuna5 = () => {
     talukaName: '',
     circleCode: '',
     circleName: '',
+    selectedCircleCode: '',
   
   })
 
@@ -148,6 +176,7 @@ const MandalNamuna5 = () => {
       selection.districtCode,
       selection.talukaCode,
       selection.circleCode,
+      selection.selectedCircleCode,
       selection.sajja,
       selection.village,
     ])
@@ -157,14 +186,22 @@ const MandalNamuna5 = () => {
     selection.districtCode,
     selection.talukaCode,
     selection.circleCode,
+    selection.selectedCircleCode,
     selection.sajja,
     selection.village,
   ])
 
   /* ---------------- Fetch on "डेटा मिळवा" ---------------- */
   const fetchReport = async () => {
-    if (!selection.circleCode) {
-      warningToast('कृपया मंडळ निवडा')
+    const districtCode = String(selection.districtCode || localStorage.getItem('districtCode') || '')
+    const talukaCode = String(selection.talukaCode || localStorage.getItem('talukaCode') || '')
+    const hasSelectedCircle =
+      selection.selectedCircleCode !== undefined
+        ? Boolean(selection.selectedCircleCode)
+        : Boolean(selection.circleCode)
+    const isTalukaSummary = !selection.village && !hasSelectedCircle
+    if (!selection.village && !hasSelectedCircle && (!districtCode || !talukaCode)) {
+      warningToast('कृपया तालुका किंवा मंडळ निवडा')
       return
     }
 
@@ -172,25 +209,32 @@ const MandalNamuna5 = () => {
       selection.districtCode,
       selection.talukaCode,
       selection.circleCode,
+      selection.selectedCircleCode,
       selection.sajja,
       selection.village,
     ])
     setLoading(true)
     try {
       let res
+      let rows
       if (selection.village) {
-        const districtCode = selection.districtCode || localStorage.getItem('districtCode') || ''
-        const talukaCode = selection.talukaCode || localStorage.getItem('talukaCode') || ''
         const query = new URLSearchParams({
-          districtCode: String(districtCode),
-          talukaCode: String(talukaCode),
+          districtCode,
+          talukaCode,
           cCode: String(selection.village),
         })
         const url = `${URLS.BaseURL}/form3/getForm3Report?${query.toString()}`
         res = await api.get(url)
-
+        rows = res.data?.form3Data || []
+      } else if (isTalukaSummary) {
+        const url = `${URLS.BaseURL}/form3/getForm3TalukaSummaryReport`
+        const response = await api.post(
+          url,
+          [{ talukaCode, districtCode }],
+          { headers: { 'Content-Type': 'application/json' } },
+        )
+        rows = mapForm3TalukaMandalRows(response.data)
       } else {
-
         const ccodePayload = (selection.villageCodes || [])
           .map((village) => String(village.ccode || '').trim())
           .filter(Boolean)
@@ -204,8 +248,8 @@ const MandalNamuna5 = () => {
         res = await api.post(url, ccodePayload, {
           headers: { 'Content-Type': 'application/json' },
         })
+        rows = Array.isArray(res.data) ? res.data : res.data?.form3Data || []
       }
-       console.log('fetchReport: ccodePayload', res)
 
       // Ignore results from a request for a location that has since changed.
       if (latestLocation.current !== requestedLocation) return
@@ -214,29 +258,46 @@ const MandalNamuna5 = () => {
       const locationFields = Object.fromEntries(
         LOCATION_COLUMNS.map((c) => [c.key, selection[c.key] || '']),
       )
-      console.log('fetchReport: locationFields', res.data)
-      const rows =selection.village ? res.data?.form3Data || [] : res.data || []
       const villageMetadata = new Map(
         (selection.villageCodes || []).map((village) => [String(village.ccode), village]),
       )
-      const displayRows = selection.village
-        ? rows.map((row) => ({ ...row, ...locationFields }))
-        : selection.sajja
-        ? rows.map((row) => {
-            const village = villageMetadata.get(getVillageCode(row))
-            return {
-              ...row,
-              ...locationFields,
-              sajjaName: village?.sajjaName || row.sajjaName || row.sajja_name || selection.sajjaName,
-              villageName: village?.villageName || row.villageName || row.village_name || '',
-            }
-          })
-        : aggregateForm3RowsBySajja(rows, villageMetadata).map((row) => ({
+      let displayRows
+      if (selection.village) {
+        displayRows = rows.map((row) => ({ ...row, ...locationFields }))
+      } else if (isTalukaSummary) {
+        displayRows = rows.map((row) => ({
+          ...row,
+          ...locationFields,
+          circleName:
+            row.circleName ||
+            row.mandalName ||
+            row.circle_name ||
+            row.mandal_name ||
+            (typeof row.mandal === 'string' ? row.mandal : '') ||
+            row.circleCode ||
+            row.mandalCode ||
+            '',
+            sajjaName: row.sajjaName ?? '',
+            villageName: row.villageName ?? '',
+        }))
+      } else if (selection.sajja) {
+        displayRows = rows.map((row) => {
+          const village = villageMetadata.get(getVillageCode(row))
+          return {
             ...row,
             ...locationFields,
-            sajjaName: row.sajjaName || selection.sajjaName,
-            villageName: '',
-          }))
+            sajjaName: village?.sajjaName || row.sajjaName || row.sajja_name || selection.sajjaName,
+            villageName: village?.villageName || row.villageName || row.village_name || '',
+          }
+        })
+      } else {
+        displayRows = aggregateForm3RowsBySajja(rows, villageMetadata).map((row) => ({
+          ...row,
+          ...locationFields,
+          sajjaName: row.sajjaName || selection.sajjaName,
+          villageName: '',
+        }))
+      }
       setReportData(
         displayRows.map((r, i) => ({
           id: r.id ?? i + 1,
@@ -244,11 +305,13 @@ const MandalNamuna5 = () => {
           // Summary rows use their actual sazza/village; detail rows retain selection labels.
           ...r,
           // Form 3 fields
-          surveyNumber: !selection.village && !selection.sajja
-            ? ''
-            : r.hissaNo == null || String(r.hissaNo).trim() === ''
-              ? r.pin
-              : r.pin + '/' + r.hissaNo,
+          surveyNumber: isTalukaSummary
+            ? r.surveyNumber
+            : !selection.village && !selection.sajja
+              ? ''
+              : r.hissaNo == null || String(r.hissaNo).trim() === ''
+                ? r.pin
+                : r.pin + '/' + r.hissaNo,
           hissaNo: r.hissaNo,
           classes: r.classes,
           kindAndHowLongContinuable: r.kindAndHowLongContinuable,
@@ -318,7 +381,11 @@ const MandalNamuna5 = () => {
         <button
           className="mr-btn-primary"
           onClick={fetchReport}
-          disabled={loading || !selection.circleCode}
+          disabled={
+            loading ||
+            (!selection.selectedCircleCode &&
+              !(selection.districtCode && selection.talukaCode))
+          }
         >
           {loading ? 'लोड होत आहे…' : 'डेटा मिळवा'}
         </button>
@@ -425,8 +492,9 @@ const MandalNamuna5 = () => {
                 ) : reportData.length === 0 ? (
                   <tr>
                     <td colSpan={totalColumns} style={{ textAlign: 'center', padding: '20px' }}>
-                      {!selection.circleCode
-                        ? 'कृपया मंडळ निवडा व "डेटा मिळवा" बटण दाबा'
+                      {!selection.selectedCircleCode &&
+                      !(selection.districtCode && selection.talukaCode)
+                        ? 'कृपया तालुका किंवा मंडळ निवडा'
                         : fetched
                           ? 'निवडलेल्या ठिकाणासाठी डेटा उपलब्ध नाही'
                           : 'डेटा पाहण्यासाठी "डेटा मिळवा" बटण दाबा'}

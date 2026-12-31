@@ -491,7 +491,7 @@ const RoleWiseLocationFilter = ({
     const fetchDistricts = async () => {
       setLoadingDistricts(true)
       try {
-        const url = `${URLS.BaseURL}/dashboard/getDropDownsDistrict?divisionCode=${encodeURIComponent(divCode)}`
+        const url = `${URLS.AuthURL}/getDropDownsDistrict?divisionCode=${encodeURIComponent(divCode)}`
         const res = await api.get(url, { headers: buildHeaders(), signal: controller.signal })
         assertOk(res)
         const json = await extractJson(res)
@@ -900,6 +900,10 @@ console.log(villageOptions,"sajjaObjsajjaObj")
         .map((v) => ({
           ccode: trimStr(v.value),
           circleCode: trimStr(v.circleCode || circleCode),
+          circleName: trimStr(
+            labelOf(circleOptions, trimStr(v.circleCode || (selCircle ? circleCode : ''))) ||
+              v.circleName,
+          ),
           sajjaCode: trimStr(v.sajjaCode || selSajja),
           sajjaName: trimStr(v.sajjaName),
           villageName: trimStr(v.villageName || v.label),
@@ -907,6 +911,7 @@ console.log(villageOptions,"sajjaObjsajjaObj")
         .filter((v) => v.ccode),
       sajja: selSajja,
       sajjaName: sajjaObj?.sajjaName || labelOf(sajjaOptions, selSajja),
+      selectedCircleCode: trimStr(selCircle),
       revenueYear: selYear,
       division: divisionValue,
       divisionName: labelOf(divisionOptions, divisionValue),

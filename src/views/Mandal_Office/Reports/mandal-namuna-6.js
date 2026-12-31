@@ -25,6 +25,84 @@ const FORM_COLUMNS = [
 
 const show = (v) => (v === null || v === undefined || String(v).trim() === '' ? '-' : v)
 
+const SUMMARY_FIELDS = [
+  'totalRecords',
+  'pinCount',
+  'totalArea',
+  'totalUnassessedArea',
+  'totalAssessedArea',
+  'totalAssessment',
+]
+
+const getVillageCode = (row) => String(row.ccode ?? row.cCode ?? '').trim()
+
+const getCode = (value) =>
+  String((Array.isArray(value) ? value[0] : value) ?? '').trim()
+
+const sumSummaryField = (rows, field) => {
+  const values = rows
+    .map((row) => row[field])
+    .filter((value) => value !== null && value !== undefined && String(value).trim() !== '')
+  if (!values.length) return null
+
+  const numbers = values.map((value) => Number(String(value).replace(/,/g, '').trim()))
+  if (numbers.some((value) => !Number.isFinite(value))) {
+    throw new Error(`Invalid numeric value in Form 1B summary field "${field}"`)
+  }
+
+  const precision = Math.min(
+    8,
+    Math.max(...values.map((value) => (String(value).split('.')[1] || '').length)),
+  )
+  const scale = 10 ** precision
+  const total = numbers.reduce((sum, value) => sum + Math.round(value * scale), 0) / scale
+  return Number(total.toFixed(precision))
+}
+
+export const aggregateForm1BSummaryRows = (rows, villageMetadata, groupBy) => {
+  const groups = new Map()
+
+  rows.forEach((row, index) => {
+    const village = villageMetadata.get(getVillageCode(row))
+    const groupCode =
+      groupBy === 'circle'
+        ? getCode(row.circleCodes) || row.circleCode || village?.circleCode || ''
+        : getCode(row.sajjaCodes) || row.sajjaCode || village?.sajjaCode || ''
+    const normalizedCode = String(groupCode).trim()
+    const groupKey = normalizedCode || getVillageCode(row) || `row-${index}`
+    const groupName =
+      groupBy === 'circle'
+        ? (String(village?.circleCode || '').trim() === normalizedCode && village?.circleName) ||
+          row.circleName ||
+          row.mandalName ||
+          normalizedCode
+        : village?.sajjaName || row.sajjaName || normalizedCode
+
+    if (!groups.has(groupKey)) {
+      groups.set(groupKey, { groupName, rows: [] })
+    }
+    groups.get(groupKey).rows.push(row)
+  })
+
+  return Array.from(groups.values()).map((group) => {
+    const totals = Object.fromEntries(
+      SUMMARY_FIELDS.map((field) => [field, sumSummaryField(group.rows, field)]),
+    )
+
+    return {
+      circleName: groupBy === 'circle' ? group.groupName : '',
+      sajjaName: groupBy === 'sajja' ? group.groupName : '',
+      villageName: '',
+      surveyNumber: totals.pinCount ?? totals.totalRecords,
+      assessedArea: totals.totalAssessedArea,
+      assessment: totals.totalAssessment,
+      unassessedArea: totals.totalUnassessedArea,
+      publicRightsOfWayAndEasements: '',
+      remarks: '',
+    }
+  })
+}
+
 const MandalNamuna6 = () => {
   /* ---------------- Selection from RoleWiseLocationFilter ---------------- */
   const [selection, setSelection] = useState({
@@ -44,6 +122,7 @@ const MandalNamuna6 = () => {
     talukaName: '',
     circleCode: '',
     circleName: '',
+    selectedCircleCode: '',
   })
 
   /* ---------------- Report data ---------------- */
@@ -56,6 +135,10 @@ const MandalNamuna6 = () => {
   const roleLevel = useMemo(() => getRoleLevel(), [])
   const visibleLocCols = useMemo(() => getLocationColumns(roleLevel), [roleLevel])
   const totalColumns = 1 + visibleLocCols.length + FORM_COLUMNS.length
+  const hasSelectedCircle =
+    selection.selectedCircleCode !== undefined
+      ? Boolean(selection.selectedCircleCode)
+      : Boolean(selection.circleCode)
 
   // Clear old rows whenever the selected location changes.
   useEffect(() => {
@@ -63,6 +146,7 @@ const MandalNamuna6 = () => {
       selection.districtCode,
       selection.talukaCode,
       selection.circleCode,
+      selection.selectedCircleCode,
       selection.sajja,
       selection.village,
     ])
@@ -72,6 +156,7 @@ const MandalNamuna6 = () => {
     selection.districtCode,
     selection.talukaCode,
     selection.circleCode,
+    selection.selectedCircleCode,
     selection.sajja,
     selection.village,
   ])
@@ -82,59 +167,116 @@ const MandalNamuna6 = () => {
       selection.districtCode || localStorage.getItem('districtCode') || '',
     )
     const talukaCode = String(selection.talukaCode || localStorage.getItem('talukaCode') || '')
+    const isTalukaRequest = !selection.village && !hasSelectedCircle
     const requestedLocation = JSON.stringify([
       selection.districtCode,
       selection.talukaCode,
       selection.circleCode,
+      selection.selectedCircleCode,
       selection.sajja,
       selection.village,
     ])
     let requestBody
 
-    if (selection.villageCodes?.length) {
-      const ccodes = selection.villageCodes
-        .map((village) => String(village.ccode || '').trim())
-        .filter(Boolean)
-        .map((ccode) => ({ ccode }))
+    if (!selection.village) {
+      if (isTalukaRequest) {
+        if (!districtCode || !talukaCode) {
+          warningToast('कृपया तालुका किंवा गाव निवडा')
+          return
+        }
+        requestBody = { districtCode, talukaCode }
+      } else if (selection.villageCodes?.length) {
+        const ccodes = selection.villageCodes
+          .map((village) => String(village.ccode || '').trim())
+          .filter(Boolean)
+          .map((ccode) => ({ ccode }))
 
-      if (ccodes.length === 0) {
-        warningToast('निवडलेल्या ठिकाणासाठी गावांची यादी उपलब्ध नाही')
+        if (ccodes.length === 0) {
+          warningToast('निवडलेल्या ठिकाणासाठी गावांची यादी उपलब्ध नाही')
+          return
+        }
+        requestBody = { ccodes }
+      } else {
+        warningToast('कृपया तालुका किंवा गाव निवडा')
         return
       }
-      requestBody = { ccodes }
-    } else if (!selection.circleCode && districtCode && talukaCode) {
-      requestBody = { districtCode, talukaCode }
-    } else {
-      warningToast('कृपया तालुका किंवा गाव निवडा')
-      return
     }
 
     setLoading(true)
     try {
-      const url = `${URLS.BaseURL}/form1c/getForm1CReportByTalukaOrCCodes`
-      const res = await api.post(url, requestBody, {
-        headers: { 'Content-Type': 'application/json' },
-      })
+      let res
+      if (selection.village) {
+        const query = new URLSearchParams({
+          districtCode,
+          talukaCode,
+          cCode: String(selection.village),
+        })
+        const url = `${URLS.BaseURL}/form1b/getForm1BReport?${query.toString()}`
+        res = await api.get(url)
+      } else {
+        const url = `${URLS.BaseURL}/form1b/getForm1BSummaryReport`
+        res = await api.post(url, requestBody, {
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
       if (latestLocation.current !== requestedLocation) return
 
       // Every location column (विभाग … गाव) gets the value selected in the dropdowns
       const locationFields = Object.fromEntries(
         LOCATION_COLUMNS.map((c) => [c.key, selection[c.key] || '']),
       )
-      const rows = res.data?.form1CData || []
+      const rows = Array.isArray(res.data)
+        ? res.data
+        : res.data?.form1BData || res.data?.form1bData || []
+      const villageMetadata = new Map(
+        (selection.villageCodes || []).map((village) => [String(village.ccode), village]),
+      )
+      let displayRows
+      if (selection.village) {
+        displayRows = rows.map((row) => ({ ...row, ...locationFields }))
+      } else if (isTalukaRequest) {
+        displayRows = aggregateForm1BSummaryRows(rows, villageMetadata, 'circle').map((row) => ({
+          ...row,
+          ...locationFields,
+          circleName: row.circleName,
+          sajjaName: '',
+          villageName: '',
+        }))
+      } else if (selection.sajja) {
+        displayRows = rows.map((row) => {
+          const village = villageMetadata.get(getVillageCode(row))
+          return {
+            ...row,
+            ...locationFields,
+            sajjaName: selection.sajjaName || row.sajjaName || row.sajja_name || '',
+            villageName: village?.villageName || row.villageName || row.village_name || '',
+            surveyNumber: row.pinCount ?? row.totalRecords,
+            assessedArea: row.totalAssessedArea,
+            assessment: row.totalAssessment,
+            unassessedArea: row.totalUnassessedArea,
+          }
+        })
+      } else {
+        displayRows = aggregateForm1BSummaryRows(rows, villageMetadata, 'sajja').map((row) => ({
+          ...row,
+          ...locationFields,
+          sajjaName: row.sajjaName,
+          villageName: '',
+        }))
+      }
 
       setReportData(
-        rows.map((r, i) => ({
+        displayRows.map((r, i) => ({
           srNo: i + 1,
-          // Location columns = values selected in the dropdowns
-          ...locationFields,
+          ...r,
           // Form 1B fields
           surveyNumber:
-            r.hissaNo == null || String(r.hissaNo).trim() === '' ? r.pin : r.pin + '/' + r.hissaNo,
+            r.surveyNumber ??
+            (r.hissaNo == null || String(r.hissaNo).trim() === '' ? r.pin : r.pin + '/' + r.hissaNo),
           totalAreaH: r.totalAreaH,
-          assessedArea: r.assessedArea,
-          assessment: r.assessment,
-          unassessedArea: r.unassessedArea,
+          assessedArea: r.assessedArea ?? r.totalAssessedArea,
+          assessment: r.assessment ?? r.totalAssessment,
+          unassessedArea: r.unassessedArea ?? r.totalUnassessedArea,
           publicRightsOfWayAndEasements: r.publicRightsOfWayAndEasements,
           remarks: r.remarks,
         })),
@@ -143,7 +285,7 @@ const MandalNamuna6 = () => {
       if (rows.length > 0) successToast('Records Fetched!!')
       else infoToast('निवडलेल्या ठिकाणासाठी डेटा उपलब्ध नाही')
     } catch (err) {
-      console.error('getForm1CReportByTalukaOrCCodes error:', err)
+      console.error('Form 1B report fetch error:', err)
       errorToast(err?.response?.data?.message || 'डेटा मिळवताना त्रुटी आली')
       setReportData([])
     } finally {
@@ -189,9 +331,10 @@ const MandalNamuna6 = () => {
           onClick={fetchReport}
           disabled={
             loading ||
-            (selection.circleCode
-              ? !selection.villageCodes?.length
-              : !(selection.districtCode && selection.talukaCode))
+            (hasSelectedCircle && !selection.villageCodes?.length) ||
+            (!hasSelectedCircle &&
+              !selection.village &&
+              !(selection.districtCode && selection.talukaCode))
           }
         >
           {loading ? 'लोड होत आहे…' : 'डेटा मिळवा'}
@@ -272,7 +415,7 @@ const MandalNamuna6 = () => {
                 ) : reportData.length === 0 ? (
                   <tr>
                     <td colSpan={totalColumns} style={{ textAlign: 'center', padding: '20px' }}>
-                      {!selection.circleCode && !(selection.districtCode && selection.talukaCode)
+                      {!hasSelectedCircle && !(selection.districtCode && selection.talukaCode)
                         ? 'कृपया तालुका किंवा गाव निवडा'
                         : fetched
                           ? 'निवडलेल्या ठिकाणासाठी डेटा उपलब्ध नाही'
